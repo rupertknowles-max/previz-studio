@@ -47,7 +47,7 @@ The browser stores recent entries in IndexedDB and preferences as JSON in localS
 ## Try a shot
 
 1. Drag to look, right-drag to pan, and scroll to dolly. WASD moves the camera, Q and E change height, and Shift increases movement speed. On touchscreens, use two fingers to pan and pinch to dolly.
-2. Drag **Lens** in the bottom bar right or up to increase focal length, or left or down to decrease it (14–135 mm). Click for presets. Choose **Aspect ratio** to the right of **Lens** to change the output shape. The lens model uses a fixed 36 mm horizontal sensor width. Aspect changes crop or extend the vertical field of view.
+2. Drag **Lens** in the bottom bar right or up to increase focal length, or left or down to decrease it (14–135 mm). Click for presets. Drag **Aspect ratio** right or up for a wider frame, left or down for a narrower one. Click to choose a preset. The lens model uses a fixed 36 mm horizontal sensor width. Aspect changes crop or extend the vertical field of view.
 3. Drag the time control or click a sun or moon marker. Sunrise is at 06:00 and sunset at 18:00. Lighting is artistic and does not simulate a geographic location.
 4. Press G to toggle viewer overlays, R to restore the camera position, or F for browser fullscreen.
 5. Press **P** or click **Render** to render the current view using the settings selected in **Project**.

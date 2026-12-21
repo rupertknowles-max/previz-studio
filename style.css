@@ -225,16 +225,14 @@ label {
 .settings > div > label {
   margin-bottom: 14px;
 }
-.settings button,
-#ratio {
+.settings button {
   border-color: #393a3e;
   background: #212225;
   height: 44px;
   justify-content: center;
   width: 44px;
 }
-.settings button:hover,
-#ratio:hover {
+.settings button:hover {
   background: #343538;
 }
 .settings button[aria-pressed='true'],
@@ -245,7 +243,8 @@ label {
 .group {
   gap: 6px;
 }
-#lens {
+#lens,
+#ratio {
   cursor: ew-resize;
   touch-action: none;
   user-select: none;
@@ -255,27 +254,8 @@ label {
   padding: 0 14px;
   font-size: 15px;
 }
-.ratioMenu {
-  position: relative;
-}
 #ratio {
-  display: block;
-  appearance: none;
-  cursor: pointer;
   width: 112px;
-  padding: 0 32px 0 14px;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 500;
-  border: 1px solid #393a3e;
-  border-radius: 8px;
-}
-.ratioMenu svg {
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  pointer-events: none;
 }
 .time {
   flex: 1;
@@ -427,13 +407,10 @@ kbd {
     gap: 0;
   }
   #ratio {
-    height: 38px;
     width: clamp(76px, 24vw, 106px);
-    padding: 0 20px 0 7px;
+    gap: 3px;
+    padding: 0 5px;
     font-size: 13px;
-  }
-  .ratioMenu svg {
-    right: 5px;
   }
   .settings label[for='ratio'] {
     letter-spacing: 0.4px;
@@ -478,7 +455,7 @@ kbd {
   }
   #ratio {
     width: 88px;
-    padding-inline: 8px 22px;
+    padding-inline: 6px;
     font-size: 13px;
   }
   .time .row {
