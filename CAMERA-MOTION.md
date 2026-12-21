@@ -37,7 +37,7 @@ Proposed default behaviour is to copy a saved camera into a keyframe. Editing or
 
 ### Workflow
 
-1. Open a scene and select **Motion** beside **Cameras** and **Adjust**.
+1. Open a scene and select **Motion** beside **Cameras** and **Project**.
 2. Create a shot. Start with five seconds, 24 fps and the current aspect ratio.
 3. Add a keyframe from the live camera or a saved view at the playhead.
 4. Move the playhead, reframe the camera and add another keyframe. Repeat as needed.
@@ -49,7 +49,7 @@ Proposed default behaviour is to copy a saved camera into a keyframe. Editing or
 Keep the current stills workspace uncluttered. Opening Motion reveals a timeline below the viewport and a sidebar with independent collapsible sections. Closing Motion hides both without discarding edits.
 
 ```text
-PreViz Studio   Living Room ▾      Controls   Cameras   Motion   Adjust   Render
+PreViz Studio   Living Room ▾      Controls   Cameras   Motion   Project   Render
 
 ┌──────────────────────────────────────────────────────────────────────┐
 │                          Camera view                                 │

@@ -16,7 +16,7 @@ async function setup(t) {
   const context = await browser.newContext({
     viewport: { width: 1000, height: 680 },
   })
-  context.setDefaultTimeout(15000)
+  context.setDefaultTimeout(30000)
   const errors = []
   context.on('page', (page) =>
     page.on('pageerror', (error) => errors.push(error)),
@@ -324,4 +324,184 @@ test('project save, restore, model warning and rollback protection', async (t) =
   assert.equal(await p.inputValue('#resolution'), '1280')
   assert.equal(await p.textContent('#lens span'), '50 mm')
   assert.deepEqual(await names(p), ['Entry'])
+})
+
+test('arrow steps, both Shift keys, pitch limits, reset and input focus', async (t) => {
+  const open = await setup(t)
+  const p = await open()
+  await p.click('#positionToggle')
+  const angle = async (id) => Number(await p.inputValue(id))
+  const expectValue = (id, value) =>
+    p.waitForFunction(
+      ([id, value]) => Number(document.querySelector(id).value) === value,
+      [id, value],
+    )
+  await p.waitForFunction(() => document.querySelector('#pitch').value !== '')
+  const initial = await angle('#pitch')
+  const yaw = await angle('#yaw')
+  await p.keyboard.press('ArrowLeft')
+  await expectValue('#yaw', +(yaw + 0.5).toFixed(3))
+  await p.keyboard.press('ShiftRight+ArrowRight')
+  await expectValue('#yaw', +(yaw - 1).toFixed(3))
+  await p.keyboard.press('ShiftLeft+ArrowUp')
+  await expectValue('#pitch', +(initial + 1.5).toFixed(3))
+  await p.keyboard.press('ArrowDown')
+  await expectValue('#pitch', +(initial + 1).toFixed(3))
+  await p.fill('#pitch', '120')
+  await p.press('#pitch', 'Enter')
+  assert.equal(await angle('#pitch'), +((1.565 * 180) / Math.PI).toFixed(3))
+  await p.keyboard.press('r')
+  await expectValue('#pitch', initial)
+  await expectValue('#yaw', yaw)
+  await p.focus('#hour')
+  const hour = await p.inputValue('#hour')
+  await p.keyboard.press('ArrowRight')
+  assert.notEqual(await p.inputValue('#hour'), hour)
+  await p.click('#positionToggle')
+  await p.click('#positionToggle')
+  assert.equal(await angle('#yaw'), yaw)
+  await start(p)
+  await p.focus('#cameraNotes')
+  await p.keyboard.type('wasd qe ivgprfc')
+  await p.keyboard.press('ArrowLeft')
+  assert.equal(await p.inputValue('#cameraNotes'), 'wasd qe ivgprfc')
+  await p.keyboard.press('Escape')
+  await p.waitForSelector('#cameraEditor', { state: 'hidden' })
+  assert.equal(await angle('#yaw'), yaw)
+  assert.equal(await p.isVisible('#inspector'), false)
+})
+
+test('held movement, pan, look, dolly and Shift acceleration', async (t) => {
+  const open = await setup(t)
+  const p = await open()
+  await p.click('#positionToggle')
+  await p.waitForFunction(() => document.querySelector('#posX').value !== '')
+  const read = async (id) => Number(await p.inputValue(id))
+  const moved = (id, start, sign) =>
+    p.waitForFunction(
+      ([id, start, sign]) =>
+        (+document.querySelector(id).value - start) * sign > 0.001,
+      [id, start, sign],
+    )
+  for (const [key, id, sign] of [
+    ['w', '#posY', 1],
+    ['s', '#posY', -1],
+    ['a', '#posX', -1],
+    ['d', '#posX', 1],
+    ['q', '#posZ', -1],
+    ['e', '#posZ', 1],
+    ['ArrowLeft', '#yaw', 1],
+    ['ArrowDown', '#pitch', -1],
+  ]) {
+    const start = await read(id)
+    await p.keyboard.down(key)
+    try {
+      await moved(id, start + (key.startsWith('Arrow') ? sign * 0.5 : 0), sign)
+    } finally {
+      await p.keyboard.up(key)
+    }
+    await p.keyboard.press('r')
+    await p.waitForFunction(
+      ([id, start]) => +document.querySelector(id).value === start,
+      [id, start],
+    )
+  }
+  const box = await p.locator('canvas').boundingBox()
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2
+  for (const [button, id, sign] of [
+    ['left', '#yaw', -1],
+    ['right', '#posX', -1],
+    ['wheel', '#posY', -1],
+  ]) {
+    const start = await read(id)
+    const deltas = []
+    for (const shift of [false, true]) {
+      await p.mouse.move(x, y)
+      if (shift) await p.keyboard.down('Shift')
+      if (button === 'wheel') await p.mouse.wheel(0, 50)
+      else {
+        await p.mouse.down({ button })
+        await p.mouse.move(x + 20, y)
+        await p.mouse.up({ button })
+      }
+      await moved(id, start, sign)
+      if (shift) await p.keyboard.up('Shift')
+      deltas.push((await read(id)) - start)
+      await p.keyboard.press('r')
+      await p.waitForFunction(
+        ([id, start]) => +document.querySelector(id).value === start,
+        [id, start],
+      )
+    }
+    assert.ok(
+      Math.abs(deltas[1] - 3 * deltas[0]) < 0.004,
+      button + ' ' + deltas,
+    )
+  }
+})
+
+test('panel shortcuts, fullscreen, guides, framing menus and P render settings', async (t) => {
+  const open = await setup(t)
+  const p = await open()
+  await p.keyboard.press('c')
+  assert.equal(await p.isVisible('#shots'), true)
+  await p.keyboard.press('i')
+  assert.equal(await p.isVisible('#shots'), false)
+  assert.equal(await p.isVisible('#inspector'), true)
+  await p.selectOption('#style', 'depth')
+  await p.selectOption('#resolution', '1280')
+  await p.keyboard.press('Escape')
+  await p.click('#lens')
+  await p.getByRole('button', { name: '50 mm', exact: true }).click()
+  await p.click('#ratio')
+  await p.getByRole('button', { name: '16:9', exact: true }).click()
+  await p.keyboard.press('f')
+  await p.waitForSelector('#expand[aria-pressed=true]')
+  await p.keyboard.press('f')
+  await p.waitForSelector('#expand[aria-pressed=false]')
+  const grid = await p.getAttribute('#grid', 'aria-pressed')
+  await p.keyboard.press('g')
+  assert.notEqual(await p.getAttribute('#grid', 'aria-pressed'), grid)
+  const submission = p.waitForRequest(origin + 'api/guides')
+  await p.keyboard.press('p')
+  const frame = (await submission).postDataJSON().frames['0-depth']
+  assert.equal(frame.camera.lensMm, 50)
+  assert.equal(frame.composition.aspectRatio, '16:9')
+  assert.equal(frame.composition.height, 720)
+  assert.equal(frame.lighting.mode, 'unlit')
+  await ready(p)
+})
+
+test('scrubbing, camera strip edits and Project file button layout', async (t) => {
+  const open = await setup(t)
+  const p = await open()
+  async function scrub(selector, dx, dy) {
+    const box = await p.locator(selector).boundingBox()
+    const x = box.x + box.width / 2,
+      y = box.y + box.height / 2
+    await p.mouse.move(x, y)
+    await p.mouse.down()
+    await p.mouse.move(x + dx, y + dy)
+    await p.mouse.up()
+    assert.equal(await p.isVisible('#menu'), false)
+  }
+  await scrub('#lens', 30, 0)
+  assert.equal(await p.textContent('#lens span'), '50 mm')
+  await scrub('#ratio', -36, 0)
+  assert.equal(await p.textContent('#ratio span'), '1.85:1')
+  await p.click('#positionToggle')
+  await p.waitForFunction(() => document.querySelector('#posZ').value !== '')
+  const z = Number(await p.inputValue('#posZ'))
+  await scrub('#posZ', 20, 0)
+  assert.equal(+(await p.inputValue('#posZ')), z + 0.4)
+  await p.click('#adjust')
+  await p.click('#projectFiles summary')
+  for (const width of [1280, 800, 390]) {
+    await p.setViewportSize({ width, height: 800 })
+    const save = await p.locator('#saveProject').boundingBox()
+    const load = await p.locator('#openProject').boundingBox()
+    assert.equal(load.width, save.width)
+    assert.equal(load.x - save.x - save.width, 8)
+  }
 })

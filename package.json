@@ -1,6 +1,6 @@
 {
   "name": "previz-studio",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Virtual camera and reference renders for Blender and GLB scenes",
   "scripts": {
     "dev": "vite",
@@ -8,7 +8,9 @@
     "preview": "vite preview",
     "test": "node tests/projection.js",
     "start": "npm run build && python server.py",
-    "test:cameras": "npm run build && node --test tests/cameras.js"
+    "test:cameras": "npm run build && node --test tests/cameras.js",
+    "check": "bash -n \"Start PreViz Studio.command\" && npm run test:cameras && npm test && PREVIZ_TEST_CYCLES=1 python -m unittest discover -s tests && python scripts/package_release.py && python tests/package_smoke.py",
+    "package": "npm run build && python scripts/package_release.py"
   },
   "repository": {
     "type": "git",
