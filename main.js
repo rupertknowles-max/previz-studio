@@ -25,6 +25,7 @@ import {
   Bookmark,
   Plus,
   Trash2,
+  StickyNote,
   Box,
   ChevronDown,
   ChevronUp,
@@ -471,20 +472,73 @@ function thumbnail() {
   thumb.getContext('2d').drawImage(canvas, (192 - w) / 2, (120 - h) / 2, w, h)
   return thumb.toDataURL('image/jpeg', 0.8)
 }
-$('#save').onclick = () => {
-  const view = {
-    number: library.next++,
-    position: camera.position.toArray(),
-    rotation: camera.rotation.toArray(),
-    lens,
-    aspect: aspectLabel(),
-    image: thumbnail(),
+const defaultName = (number) => 'Camera ' + String(number).padStart(2, '0')
+const editor = $('#cameraEditor')
+const deletion = $('#deleteCamera')
+for (const dialog of [editor, deletion]) {
+  dialog.querySelector('.cancel').onclick = () => dialog.close()
+  dialog.onclose = () => {
+    if (!dialog.open) dialog.querySelector('form').onsubmit = null
   }
-  library.views.unshift(view)
-  persist()
-  list.scrollTop = 0
-  toggleSidebar(true)
 }
+
+function editCamera(view, creating = false) {
+  const name = $('#cameraName')
+  const notes = $('#cameraNotes')
+  $('#cameraEditorTitle').textContent = creating
+    ? 'Save current view'
+    : 'Edit camera'
+  $('#saveCamera').textContent = creating ? 'Save view' : 'Save changes'
+  name.placeholder = defaultName(view.number)
+  name.value = view.name || name.placeholder
+  notes.value = view.notes ?? ''
+  editor.querySelector('form').onsubmit = (event) => {
+    event.preventDefault()
+    view.name = name.value.trim() || defaultName(view.number)
+    view.notes = notes.value
+    if (creating) {
+      library.next++
+      library.views.unshift(view)
+    }
+    editor.close()
+    persist()
+    if (creating) {
+      list.scrollTop = 0
+      toggleSidebar(true)
+    }
+  }
+  editor.showModal()
+  if (creating) name.select()
+  else notes.focus()
+}
+
+$('#save').onclick = () => {
+  menu.hidden = true
+  editCamera(
+    {
+      number: library.next,
+      position: camera.position.toArray(),
+      rotation: camera.rotation.toArray(),
+      lens,
+      aspect: aspectLabel(),
+      image: thumbnail(),
+    },
+    true,
+  )
+}
+
+function confirmDelete(view, name) {
+  $('#deleteMessage').textContent =
+    'Delete “' + name + '” and its notes? Saved renders will be kept.'
+  deletion.querySelector('form').onsubmit = (event) => {
+    event.preventDefault()
+    deletion.close()
+    library.views = library.views.filter((item) => item !== view)
+    persist()
+  }
+  deletion.showModal()
+}
+
 function matchesView(v, pos, rot, aspect) {
   return (
     v.lens === lens &&
@@ -515,11 +569,16 @@ function showViews() {
   $('#empty').hidden = library.views.length > 0
   for (const view of library.views) {
     const row = $('#shot').content.firstElementChild.cloneNode(true)
-    const name = 'Camera ' + String(view.number).padStart(2, '0')
+    const name = view.name || defaultName(view.number)
     row.querySelector('img').src = view.image
-    const meta = document.createElement('small')
-    meta.textContent = view.lens + ' mm · ' + view.aspect
-    row.querySelector('span').append(name, meta)
+    row.querySelector('.cameraName').textContent = name
+    row.querySelector('.recall').title = name
+    row.querySelector('small').textContent = view.lens + ' mm · ' + view.aspect
+    const edit = row.querySelector('.editNotes')
+    edit.append(createElement(StickyNote))
+    edit.classList.toggle('hasNotes', Boolean(view.notes?.trim()))
+    edit.ariaLabel = edit.title = 'Edit name and notes for ' + name
+    edit.onclick = () => editCamera(view)
     row.querySelector('.recall').onclick = () => {
       camera.position.fromArray(view.position)
       camera.rotation.fromArray(view.rotation)
@@ -529,10 +588,7 @@ function showViews() {
     const remove = row.querySelector('.remove')
     remove.replaceChildren(createElement(Trash2))
     remove.ariaLabel = remove.title = 'Delete ' + name
-    remove.onclick = () => {
-      library.views.splice(library.views.indexOf(view), 1)
-      persist()
-    }
+    remove.onclick = () => confirmDelete(view, name)
     list.append(row)
   }
   markCurrent()
@@ -919,6 +975,7 @@ window.onkeydown = (e) => {
     }
     return
   }
+  if (e.code === 'KeyV') e.preventDefault()
   keys.add(e.code)
   if (!e.repeat)
     $(
@@ -1017,7 +1074,7 @@ function setBusy(busy) {
   $('#render').disabled = $('#scene').disabled = busy
   $('#sceneLightNote').disabled = busy
   for (const el of document.querySelectorAll(
-    '#inspector input, #inspector select, .resetSection, #ratio, #hour, #marks button',
+    '#inspector input, #inspector select, .resetSection, #ratio, #hour, #marks button, #save, .editNotes, .remove',
   ))
     el.disabled = busy
   updateBatch()

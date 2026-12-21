@@ -274,8 +274,13 @@
     </div>
     <template id="shot">
       <div class="shot">
-        <button class="recall"><img alt="" /><span></span></button>
-        <button class="remove"><i data-lucide="trash-2"></i></button>
+        <button class="recall">
+          <img alt="" /><span
+            ><span class="cameraName"></span><small></small
+          ></span>
+        </button>
+        <button class="editNotes"></button>
+        <button class="remove"></button>
       </div>
     </template>
     <footer>
@@ -425,6 +430,42 @@
       <p>Move down / up <kbd>Q / E</kbd></p>
       <p>All camera movement ×3 <kbd>Shift</kbd></p>
       <p>Overlays / Reset / Fullscreen <kbd>G / R / F</kbd></p>
+    </dialog>
+    <dialog
+      id="cameraEditor"
+      class="cameraDialog"
+      aria-labelledby="cameraEditorTitle"
+    >
+      <form method="dialog">
+        <h2 id="cameraEditorTitle">Save current view</h2>
+        <label for="cameraName">Name</label>
+        <input id="cameraName" type="text" autocomplete="off" autofocus />
+        <label for="cameraNotes">Notes</label>
+        <textarea
+          id="cameraNotes"
+          rows="5"
+          placeholder="Add notes about this shot…"
+        ></textarea>
+        <div class="dialogActions">
+          <button type="button" class="cancel">Cancel</button>
+          <button type="submit" id="saveCamera">Save view</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog
+      id="deleteCamera"
+      class="cameraDialog"
+      aria-labelledby="deleteTitle"
+      aria-describedby="deleteMessage"
+    >
+      <form method="dialog">
+        <h2 id="deleteTitle">Confirm delete</h2>
+        <p id="deleteMessage"></p>
+        <div class="dialogActions">
+          <button type="button" class="cancel" autofocus>Cancel</button>
+          <button type="submit" id="confirmDelete">Delete</button>
+        </div>
+      </form>
     </dialog>
     <div id="progress" role="status" hidden></div>
     <dialog id="result">

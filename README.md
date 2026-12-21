@@ -69,7 +69,7 @@ Cycles uses a procedural cloud texture and softens sunlight with increasing clou
 
 Use ← and → to turn in place and ↑ and ↓ to tilt. Tap for half a degree or hold for continuous rotation. Either Shift key triples all camera movement, including arrow taps (1.5°), held turns, drag-to-look, right-drag panning and scrolling. With the time slider focused, the arrows adjust time instead. Click the viewport to resume camera control.
 
-Press V to save the current view. Press C or select **Cameras** to open or close the sidebar. Select a thumbnail to restore the camera position, orientation, focal length and aspect ratio. The current time of day stays in place. The trash button deletes the saved view.
+Press **V** or click **Save current view**. Keep the suggested name (such as Camera 01) or enter your own, add optional notes, and click **Save view**. The note icon edits the name and notes without changing the framing. It turns orange when a camera has notes. Names and notes stay in browser storage with the camera. Batch order and filenames use its original number. Press C or select **Cameras** to open or close the sidebar. Select a thumbnail to restore the camera position, orientation, focal length and aspect ratio. The current time of day stays in place. The trash button asks for confirmation before removing a camera and its notes. Saved renders are kept.
 
 Cameras and thumbnails are stored locally in this browser per scene. To retrieve cameras for an imported GLB, reopen the same file with its original filename, size and modification date. Clearing site data removes saved views.
 
