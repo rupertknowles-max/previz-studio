@@ -61,11 +61,28 @@ def blender(folder, source, script, output):
                        check=True, timeout=3600)
 
 
-def cycles(job, folder, source):
-    job["status"] = "Rendering in Cycles"
+def render_attempt(folder, source):
     blender(folder, source, "render.py", folder)
     if not (folder / "still.png").is_file():
         raise RuntimeError("Missing render")
+
+
+def cycles(job, folder, source):
+    job["status"] = "Rendering in Cycles"
+    device = folder / "device.txt"
+    if job.get("cpuFallback"):
+        (folder / "force-cpu").touch()
+    try:
+        render_attempt(folder, source)
+    except (subprocess.SubprocessError, RuntimeError):
+        if not device.exists() or device.read_text() != "METAL":
+            raise
+        # Start clean after a GPU error and avoid repeating it for every batch camera.
+        job.update(cpuFallback=True, status="Retrying Cycles on CPU")
+        (folder / "still.png").unlink(missing_ok=True)
+        (folder / "blender.log").replace(folder / "metal.log")
+        (folder / "force-cpu").touch()
+        render_attempt(folder, source)
     if importlib.util.find_spec("oidn"):
         job["status"] = "Denoising"
         cleaned = folder / "clean.png"
@@ -78,6 +95,7 @@ def cycles(job, folder, source):
 def save_cycles(work, output, shot, number=None):
     metadata = shot.metadata
     if metadata is not None:
+        metadata.setdefault("render", {})["device"] = (work / "device.txt").read_text()
         metadata["colour"] = json.loads((work / "colour.json").read_text())
     return save_frame(output, (work / "still.png").read_bytes(), "cycles", number, metadata)
 
@@ -273,16 +291,24 @@ def progress(job_id: str):
     if job_id not in jobs:
         raise HTTPException(404, "Job expired. Reopen your set.")
     state = jobs[job_id].copy()
-    log = CACHE / job_id / state.get("batch_camera", "") / "blender.log"
-    if state["status"] == "Rendering in Cycles" and log.exists():
-        with log.open("rb") as f:
-            f.seek(max(0, log.stat().st_size - 4096))
-            matches = re.findall(rb"(?:Rendered (\d+/\d+) Tiles, )?Sample (\d+/\d+)", f.read())
-            if matches:
-                tiles, samples = matches[-1]
-                if tiles:
-                    state["status"] += " · Tiles " + tiles.decode()
-                state["status"] += " · Samples " + samples.decode()
+    work = CACHE / job_id / state.get("batch_camera", "")
+    device = work / "device.txt"
+    if state["status"] == "Rendering in Cycles" and device.exists():
+        backend = device.read_text()
+        if backend:
+            state["status"] += " · " + ("Metal GPU" if backend == "METAL" else "CPU")
+    if state["status"].startswith(("Rendering in Cycles", "Retrying Cycles")):
+        try:
+            with (work / "blender.log").open("rb") as log:
+                log.seek(max(0, log.seek(0, os.SEEK_END) - 4096))
+                matches = re.findall(rb"(?:Rendered (\d+/\d+) Tiles, )?Sample (\d+/\d+)", log.read())
+        except FileNotFoundError:
+            matches = []
+        if matches:
+            tiles, samples = matches[-1]
+            if tiles:
+                state["status"] += " · Tiles " + tiles.decode()
+            state["status"] += " · Samples " + samples.decode()
     if "batch_camera" in state and state["status"] != "done":
         state["status"] = (f'{state["index"]}/{state["total"]} · {state["batch_camera"]} · '
                            + state["status"])

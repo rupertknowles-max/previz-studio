@@ -108,3 +108,42 @@ class BatchTest(unittest.TestCase):
         plain = server.save_frame(folder, png, "flat", None, None)
         self.assertEqual(plain.read_bytes(), png)
         self.assertFalse(plain.with_suffix(".json").exists())
+
+    def test_metal_failure_retries_on_cpu_for_rest_of_batch(self):
+        import subprocess
+        attempts = []
+
+        def simulate(folder, source, script, output):
+            cpu = (folder / "force-cpu").exists()
+            attempts.append((folder.name, cpu))
+            image = folder / "still.png"
+            self.assertFalse(image.exists())
+            (folder / "device.txt").write_text("CPU" if cpu else "METAL")
+            (folder / "blender.log").write_text("Sample 1/2")
+            if not cpu:
+                image.write_bytes(b"partial")
+                raise subprocess.CalledProcessError(1, "blender")
+            image.write_bytes(b"complete")
+
+        shots = [self.shot, self.shot.model_copy(update={"number": 2})]
+        with patch.object(server, "blender", simulate), patch("server.importlib.util.find_spec", return_value=None):
+            key = server.batch("scene", shots)["id"]
+            server.worker.submit(lambda: None).result(timeout=5)
+        result = server.progress(key)
+        self.assertEqual(attempts, [("Camera-01", False), ("Camera-01", True), ("Camera-02", True)])
+        self.assertEqual(result["failed"], [])
+        self.assertEqual([p.read_bytes() for p in Path(result["output"]).glob("*.png")], [b"complete"] * 2)
+
+    def test_cpu_failure_is_not_retried(self):
+        (self.root / "device.txt").write_text("CPU")
+        with patch.object(server, "blender") as blender, self.assertRaisesRegex(RuntimeError, "Missing render"):
+            server.cycles({}, self.root, None)
+        blender.assert_called_once()
+
+    def test_render_progress_includes_device_and_samples(self):
+        work = self.root / "render"
+        work.mkdir()
+        server.jobs["render"] = {"status": "Rendering in Cycles"}
+        (work / "device.txt").write_text("METAL")
+        (work / "blender.log").write_text("Sample 1/2")
+        self.assertEqual(server.progress("render")["status"], "Rendering in Cycles · Metal GPU · Samples 1/2")

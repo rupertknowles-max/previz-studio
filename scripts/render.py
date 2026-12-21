@@ -55,6 +55,29 @@ def cloud_sky(world, background, shot):
     link(gradient.outputs["Color"], background.inputs["Color"])
 
 
+def configure_device(scene, job):
+    scene.cycles.device = "CPU"
+    device = job / "device.txt"
+    if sys.platform == "darwin" and not (job / "force-cpu").exists():
+        # Mark the attempt before probing, so the server can recover from a driver crash.
+        device.write_text("METAL")
+        try:
+            prefs = bpy.context.preferences.addons["cycles"].preferences
+            prefs.compute_device_type = "METAL"
+            devices = prefs.get_devices_for_type("METAL")
+            if any(d.type == "METAL" for d in devices):
+                for d in devices:
+                    d.use = d.type == "METAL"
+                scene.cycles.device = "GPU"
+                print("Cycles Metal:", [d.name for d in devices if d.use], flush=True)
+                return
+        except Exception as exc:
+            print(f"Metal unavailable: {exc}", flush=True)
+            scene.cycles.device = "CPU"
+    device.write_text("CPU")
+    print("Cycles CPU", flush=True)
+
+
 def main():
     job = Path(sys.argv[-1])
     shot = json.loads((job / "shot.json").read_text())
@@ -79,7 +102,7 @@ def main():
         cloud_sky(scene.world, background, shot)
 
     render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
+    configure_device(scene, job)
     scene.cycles.samples = shot["samples"]
     scene.cycles.use_denoising = False
     scene.cycles.time_limit = 0
@@ -95,7 +118,8 @@ def main():
         "toneMapping": view.view_transform, "look": view.look,
         "exposureEV": view.exposure, "gamma": view.gamma,
     }))
-    bpy.ops.render.render(write_still=True)
+    if "FINISHED" not in bpy.ops.render.render(write_still=True):
+        raise RuntimeError("Cycles render cancelled")
 
 
 if __name__ == "__main__":
