@@ -78,11 +78,7 @@ export function preferences({
       if (section.id === 'cameraSettings') resetCamera()
       else
         for (const el of controls) {
-          if (
-            section.contains(el) ||
-            (section.id === 'lightSettings' && el.id === 'hour')
-          )
-            restore(el, defaults[el.id])
+          if (section.contains(el)) restore(el, defaults[el.id])
         }
       refresh()
       save()
