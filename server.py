@@ -125,7 +125,7 @@ def write_project(project: Project, backup: bool = False):
         raise HTTPException(500, "Could not save the project. Check disk space and permissions.")
 
 
-def blender(folder, source, script, output):
+def blender(folder, source, script, output, *, collect=None):
     command = [
         os.getenv("BLENDER", "blender"), "--background", "--factory-startup",
         "--disable-autoexec", str(source), "-t", str(min(8, os.cpu_count() or 4)), "--python-exit-code", "1",
@@ -134,8 +134,25 @@ def blender(folder, source, script, output):
     # Keep the session locked if the server dies before Blender exits.
     inherited = (cache_lock.fileno(),) if cache_lock and os.name == "posix" else ()
     with (folder / "blender.log").open("wb") as log:
-        subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, cwd=folder,
-                       check=True, timeout=3600, pass_fds=inherited)
+        with subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, cwd=folder,
+                              pass_fds=inherited) as process:
+            deadline = monotonic() + 3600
+            try:
+                while True:
+                    try:
+                        code = process.wait(timeout=.25 if collect else 3600)
+                        break
+                    except subprocess.TimeoutExpired:
+                        if collect and collect():
+                            deadline = monotonic() + 3600
+                        if monotonic() >= deadline or not collect:
+                            raise subprocess.TimeoutExpired(command, 3600)
+                if code:
+                    raise subprocess.CalledProcessError(code, command)
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
 
 
 def render_attempt(folder, source):
@@ -331,24 +348,73 @@ class SavedShot(Shot):
 
 def run_batch(folder, source, shots, output):
     job = jobs[folder.name]
-    failed = []
-    for index, shot in enumerate(shots, 1):
-        name = f"Camera-{shot.number:02d}"
-        work = folder / name
-        job.update(status="Preparing", batch_camera=name, index=index)
-        try:
-            work.mkdir()
-            prepare_shot(work, shot)
-            cycles(job, work, source)
-            job["status"] = "Saving PNG"
-            save_cycles(work, output, shot)
-        except Exception as exc:
-            report_failure(work, exc)
-            failed.append(shot.number)
-        finally:
-            discard(work)
-    discard(folder)
-    job.update(failed=failed, status="done", _finished=monotonic())
+    pending = {}
+    saved = set()
+    device = folder / "device.txt"
+
+    def collect():
+        # Blender only marks a shot complete after closing all of its files.
+        count = len(pending)
+        while pending:
+            name = next(iter(pending))
+            work = folder / name
+            index, shot = pending[name]
+            job.update(batch_camera=name, index=index)
+            if not (work / "complete").exists():
+                break
+            pending.pop(name)
+            try:
+                if (work / "failed").exists():
+                    raise RuntimeError("Blender could not render this camera")
+                (work / "device.txt").write_text(device.read_text())
+                save_cycles(work, output, shot)
+                saved.add(shot.number)
+            except Exception as exc:
+                report_failure(folder, exc)
+            finally:
+                discard(work)
+        return len(pending) < count
+
+    try:
+        for index, shot in enumerate(shots, 1):
+            name = f"Camera-{shot.number:02d}"
+            work = folder / name
+            try:
+                work.mkdir()
+                prepare_shot(work, shot)
+                pending[name] = (index, shot)
+            except OSError as exc:
+                report_failure(folder, exc)
+        while pending:
+            collect()
+            (folder / "batch.json").write_text(json.dumps(list(pending)))
+            job["status"] = "Retrying Cycles on CPU" if job.get("cpuFallback") else "Rendering in Cycles"
+            try:
+                blender(folder, source, "render.py", folder, collect=collect)
+                collect()
+                if pending:
+                    raise RuntimeError("Incomplete Blender batch")
+            except (subprocess.SubprocessError, RuntimeError) as exc:
+                collect()
+                report_failure(folder, exc)
+                if not pending:
+                    break
+                if device.exists() and device.read_text() == "METAL" and not job.get("cpuFallback"):
+                    job["cpuFallback"] = True
+                    (folder / "force-cpu").touch()
+                    (folder / next(iter(pending)) / "still.png").unlink(missing_ok=True)
+                elif device.exists():
+                    # Fatal CPU crash. Skip just the interrupted camera.
+                    pending.pop(next(iter(pending)))
+                else:
+                    raise
+                device.unlink(missing_ok=True)
+    except Exception as exc:
+        report_failure(folder, exc)
+    finally:
+        discard(folder)
+        failed = [shot.number for shot in shots if shot.number not in saved]
+        job.update(failed=failed, status="done", _finished=monotonic())
 
 
 def create_output(model):
@@ -428,7 +494,7 @@ def progress(job_id: str):
     state = {k: v for k, v in jobs.get(job_id, {}).copy().items() if not k.startswith("_")}
     if not state:
         raise HTTPException(404, "Job expired. Reopen your set.")
-    work = CACHE / job_id / state.get("batch_camera", "")
+    work = CACHE / job_id
     device = work / "device.txt"
     if state["status"] == "Rendering in Cycles":
         try:

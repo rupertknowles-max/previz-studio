@@ -1,7 +1,8 @@
-"""Render the submitted Three.js shot from the original Blender file in memory."""
+"""Render one shot or an ordered batch from the original Blender file in memory."""
 import json
 import math
 import sys
+import traceback
 from pathlib import Path
 
 import bpy
@@ -11,13 +12,14 @@ from mathutils import Matrix, Quaternion, Vector
 basis = Matrix.Rotation(math.pi / 2, 4, 'X')
 
 
-def set_camera(scene, shot):
+def set_camera(scene, shot, camera=None):
     render = scene.render
     x, y, z, w = shot["rotation"]
     pose = Matrix.LocRotScale(Vector(shot["position"]), Quaternion((w, x, y, z)), None)
-    data = bpy.data.cameras.new("PreViz Studio")
-    camera = bpy.data.objects.new("PreViz Studio", data)
-    scene.collection.objects.link(camera)
+    if camera is None:
+        camera = bpy.data.objects.new("PreViz Studio", bpy.data.cameras.new("PreViz Studio"))
+        scene.collection.objects.link(camera)
+    data = camera.data
     camera.matrix_world = basis @ pose
     scene.camera = camera
     for marker in scene.timeline_markers:
@@ -78,22 +80,20 @@ def configure_device(scene, job):
     print("Cycles CPU", flush=True)
 
 
-def main():
-    job = Path(sys.argv[-1])
-    shot = json.loads((job / "shot.json").read_text())
-    scene = bpy.context.scene
-    render = scene.render
-    set_camera(scene, shot)
+def studio_lighting(scene, shot, temporary):
     if not shot.get("originalLighting"):
         # Replace the environment in memory. Keep practical lights and emissive materials.
         sun = bpy.data.lights.new("PreViz Studio sun", 'SUN')
+        temporary.append(sun)
         sun.energy = shot["energy"]
         sun.color = shot["sunColor"]
         sun.angle = math.radians(0.55 + 12 * shot.get("cover", 0) ** 2)
         lamp = bpy.data.objects.new("PreViz Studio sun", sun)
+        temporary.append(lamp)
         scene.collection.objects.link(lamp)
         lamp.rotation_euler = (basis.to_3x3() @ Vector(shot["direction"])).to_track_quat('Z', 'Y').to_euler()
         scene.world = bpy.data.worlds.new("PreViz Studio sky")
+        temporary.append(scene.world)
         scene.world.use_nodes = True
         background = scene.world.node_tree.nodes.get("Background")
         background.inputs[0].default_value = (*shot["skyColor"], 1)
@@ -101,8 +101,9 @@ def main():
 
         cloud_sky(scene.world, background, shot)
 
-    render.engine = "CYCLES"
-    configure_device(scene, job)
+
+def render_shot(scene, job, shot):
+    render = scene.render
     scene.cycles.samples = shot["samples"]
     scene.cycles.use_denoising = shot.get("denoise", False)
     if scene.cycles.use_denoising:
@@ -126,6 +127,47 @@ def main():
     }))
     if "FINISHED" not in bpy.ops.render.render(write_still=True):
         raise RuntimeError("Cycles render cancelled")
+
+
+def main():
+    folder = Path(sys.argv[-1])
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    configure_device(scene, folder)
+    manifest = folder / "batch.json"
+    batch = manifest.is_file()
+    names = json.loads(manifest.read_text()) if batch else ["."]
+    if batch:
+        scene.render.use_persistent_data = True
+    original_world = scene.world
+    camera = None
+    for name in names:
+        job = folder / name
+        temporary = []
+        try:
+            shot = json.loads((job / "shot.json").read_text())
+            set_camera(scene, shot, camera)
+            camera = scene.camera
+            studio_lighting(scene, shot, temporary)
+            render_shot(scene, job, shot)
+        except Exception:
+            if not batch or scene.cycles.device == "GPU":
+                # A failed Metal context needs a fresh CPU process.
+                raise
+            traceback.print_exc()
+            (job / "failed").touch()
+        finally:
+            scene.world = original_world
+            for item in reversed(temporary):
+                if isinstance(item, bpy.types.Object):
+                    bpy.data.objects.remove(item, do_unlink=True)
+                elif isinstance(item, bpy.types.Light):
+                    bpy.data.lights.remove(item)
+                else:
+                    bpy.data.worlds.remove(item)
+        if batch:
+            # Last operation on this folder. The server can now publish and remove it.
+            (job / "complete").touch()
 
 
 if __name__ == "__main__":

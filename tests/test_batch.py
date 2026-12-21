@@ -31,17 +31,27 @@ class BatchTest(unittest.TestCase):
     def test_batch_continues_after_failure(self):
         sizes = []
 
-        def simulate(job, folder, source):
-            sizes.append(json.loads((folder / "shot.json").read_text())["size"])
-            if folder.name == "Camera-02":
-                raise RuntimeError("Simulated failure")
-            (folder / "still.png").write_bytes(b"test")
+        def simulate(folder, source, script, output, *, collect):
+            (folder / "device.txt").write_text("CPU")
+            names = json.loads((folder / "batch.json").read_text())
+            self.assertEqual(names, ["Camera-01", "Camera-02", "Camera-03"])
+            for name in names:
+                work = folder / name
+                sizes.append(json.loads((work / "shot.json").read_text())["size"])
+                if name == "Camera-02":
+                    (work / "failed").touch()
+                else:
+                    (work / "still.png").write_bytes(b"test")
+                (work / "complete").touch()
+                self.assertTrue(collect())
+                self.assertFalse(work.exists())
 
         shots = [self.shot.model_copy(update={"number": 3, "ratio": 9/16}),
                  self.shot.model_copy(update={"number": 2, "ratio": 1}), self.shot]
-        with patch.object(server, "cycles", simulate):
+        with patch.object(server, "blender", side_effect=simulate) as launch:
             job = server.batch("scene", shots)["id"]
             server.worker.submit(lambda: None).result(timeout=5)
+        launch.assert_called_once()
         result = server.progress(job)
         self.assertEqual(result["status"], "done")
         self.assertEqual(result["failed"], [2])
@@ -122,26 +132,30 @@ class BatchTest(unittest.TestCase):
         import subprocess
         attempts = []
 
-        def simulate(folder, source, script, output):
+        def simulate(folder, source, script, output, *, collect):
             cpu = (folder / "force-cpu").exists()
-            attempts.append((folder.name, cpu))
-            image = folder / "still.png"
-            self.assertFalse(image.exists())
+            names = json.loads((folder / "batch.json").read_text())
+            attempts.append((names, cpu))
             (folder / "device.txt").write_text("CPU" if cpu else "METAL")
-            (folder / "blender.log").write_text("Sample 1/2")
-            if not cpu:
-                image.write_bytes(b"partial")
-                raise subprocess.CalledProcessError(1, "blender")
-            image.write_bytes(b"complete")
+            for name in names:
+                work = folder / name
+                image = work / "still.png"
+                self.assertFalse(image.exists())
+                if name == "Camera-02" and not cpu:
+                    image.write_bytes(b"partial")
+                    raise subprocess.CalledProcessError(1, "blender")
+                image.write_bytes(b"complete")
+                (work / "complete").touch()
 
-        shots = [self.shot, self.shot.model_copy(update={"number": 2})]
+        shots = [self.shot.model_copy(update={"number": i}) for i in range(1, 4)]
         with patch.object(server, "blender", simulate):
             key = server.batch("scene", shots)["id"]
             server.worker.submit(lambda: None).result(timeout=5)
         result = server.progress(key)
-        self.assertEqual(attempts, [("Camera-01", False), ("Camera-01", True), ("Camera-02", True)])
+        self.assertEqual(attempts, [(["Camera-01", "Camera-02", "Camera-03"], False),
+                                    (["Camera-02", "Camera-03"], True)])
         self.assertEqual(result["failed"], [])
-        self.assertEqual([p.read_bytes() for p in Path(result["output"]).glob("*.png")], [b"complete"] * 2)
+        self.assertEqual([p.read_bytes() for p in Path(result["output"]).glob("*.png")], [b"complete"] * 3)
 
     def test_cpu_failure_is_not_retried(self):
         (self.root / "device.txt").write_text("CPU")
