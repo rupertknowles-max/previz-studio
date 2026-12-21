@@ -103,6 +103,21 @@
             <i data-lucide="x"></i>
           </button>
         </div>
+        <section class="adjustSection" id="projectFiles">
+          <details>
+            <summary>Project files</summary>
+            <div class="section">
+              <div class="row">
+                <button id="saveProject">Save project</button>
+                <button id="openProject">Open project…</button>
+              </div>
+              <small id="projectStatus" role="status"
+                >Save cameras and settings to a .previz.json file. Keep the
+                model separately.</small
+              >
+            </div>
+          </details>
+        </section>
         <section class="adjustSection" id="renderOptions">
           <details open>
             <summary>Render settings<small></small></summary>
@@ -276,6 +291,19 @@
         </div>
       </aside>
     </div>
+    <input id="projectFile" type="file" accept=".json" hidden />
+    <dialog
+      class="cameraDialog"
+      id="restoreProject"
+      aria-labelledby="restoreTitle"
+    >
+      <h2 id="restoreTitle">Restore project?</h2>
+      <p id="restoreMessage"></p>
+      <div class="dialogActions">
+        <button id="cancelRestore" autofocus>Cancel</button>
+        <button id="confirmRestore">Restore</button>
+      </div>
+    </dialog>
     <template id="shot">
       <div class="shot">
         <button class="recall">
@@ -417,7 +445,7 @@
     </footer>
     <div id="menu" hidden></div>
     <div id="toast" hidden></div>
-    <dialog>
+    <dialog id="shortcuts">
       <button id="close" aria-label="Close"><i data-lucide="x"></i></button>
       <h2>Camera controls</h2>
       <p>Camera strip <kbd>Click the pin under View</kbd></p>

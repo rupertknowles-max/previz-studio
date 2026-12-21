@@ -1,3 +1,4 @@
+import { projectFiles } from './projects.js'
 import { cameraLibrary, CameraConflict } from './cameras.js'
 import { defaultName, dimensions, fingerprint, shotParams } from './metadata.js'
 import './style.css'
@@ -135,6 +136,7 @@ function resolutionName() {
 }
 function updateOptions() {
   const blender = !!subject.sourceId
+  if (!blender) $('#lightingMode').value = 'studio'
   $('#style option[value=cycles]').disabled = !blender
   $('#lightingMode option[value=original]').disabled = !blender
   $('#blendHelp').hidden = blender
@@ -769,6 +771,8 @@ function switchSet(obj, name, id = 'house', demo = false) {
   preview.clear()
   $('#batchInfo').textContent = 'Saves PNGs to the project’s Renders folder.'
   sceneDefaults(id, demo)
+  $('#projectStatus').textContent =
+    'Save cameras and settings to a .previz.json file. Keep the model separately.'
   const ready = openLibrary(id)
   $('#name').textContent = name
   if (old !== house && old !== obj) {
@@ -942,7 +946,6 @@ async function loadSet(file, handle, previous, restoring = false) {
         progress,
       )
       buffer = await previewBuffer(source.url)
-      request('/api/scenes/' + source.id + '/loaded', '{}').catch(console.warn)
     } else buffer = await file.arrayBuffer()
     const manager = new T.LoadingManager()
     manager.setURLModifier((url) => {
@@ -976,6 +979,8 @@ async function loadSet(file, handle, previous, restoring = false) {
         : JSON.stringify([file.name, file.size, file.lastModified]),
       !file,
     )
+    if (source)
+      request('/api/scenes/' + source.id + '/loaded', '{}').catch(console.warn)
     if (!file) rememberScene('courtyard')
     else if (restoring) rememberScene(previous.id)
     else {
@@ -1019,8 +1024,8 @@ $('#expand').onclick = async () => {
     notify('Fullscreen is unavailable in this browser view.')
   }
 }
-$('#help').onclick = () => $('dialog').showModal()
-$('#close').onclick = () => $('dialog').close()
+$('#help').onclick = () => $('#shortcuts').showModal()
+$('#close').onclick = () => $('#shortcuts').close()
 const keys = new Set(),
   pointers = new Map()
 function movementMultiplier(event) {
@@ -1183,7 +1188,7 @@ function setBusy(busy) {
   $('#render').disabled = $('#scene').disabled = busy
   $('#sceneLightNote').disabled = busy
   for (const el of document.querySelectorAll(
-    '#inspector input, #inspector select, .resetSection, #ratio, #hour, #marks button, #save, .editNotes, .remove',
+    '#inspector input, #inspector select, #projectFiles button, .resetSection, #ratio, #hour, #marks button, #save, .editNotes, .remove',
   ))
     el.disabled = busy
   $('#save').disabled = busy || !library.next || !$('#cameraWarning').hidden
@@ -1422,4 +1427,15 @@ $('#render').onclick = async () => {
   }
 }
 
+projectFiles({
+  prefs,
+  setBusy,
+  download,
+  notify,
+  current: () => ({ subject, sceneKey, library }),
+  restored(data) {
+    displayLibrary(data)
+    changes?.postMessage(sceneKey)
+  },
+})
 resumeScene().then(prefs.saveViewer)

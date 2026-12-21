@@ -1,4 +1,6 @@
 """Single-user local Blender bridge. Only open trusted, packed scenes."""
+import asyncio
+from time import monotonic
 import hashlib
 import sys
 import json
@@ -19,6 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from project_files import save_project
 from render_files import output_folder, save_frame
 from session_cache import discard, session_cache
 
@@ -29,6 +32,34 @@ jobs = {}
 guide_batches = {}
 
 
+def sweep(now):
+    # Claimed models stay live until released. Never expire queued/running work.
+    with scene_lock:
+        finished = []
+        for key, job in jobs.copy().items():
+            completed = job.get("_finished")
+            if completed is None:
+                continue
+            if "key" in job and job["status"] == "done":
+                if not job.get("_claimed") and now - completed > 1800:
+                    jobs.pop(key)
+                    worker.submit(discard, CACHE / key)
+            else:
+                finished.append((completed, key))
+        for index, (completed, key) in enumerate(sorted(finished, reverse=True)):
+            if now - completed > 86400 or index >= 100:
+                jobs.pop(key, None)
+        for key, batch_info in guide_batches.copy().items():
+            if now - batch_info["touched"] > 3600 and not batch_info["active"]:
+                guide_batches.pop(key, None)
+
+
+async def maintain_cache():
+    while True:
+        await asyncio.sleep(60)
+        sweep(monotonic())
+
+
 @asynccontextmanager
 async def lifespan(app):
     global CACHE, cache_lock, worker
@@ -36,7 +67,12 @@ async def lifespan(app):
         try:
             # Drain queued Blender work before the cache context deletes its inputs.
             with ThreadPoolExecutor(max_workers=1) as worker:
-                yield
+                cleanup = asyncio.create_task(maintain_cache())
+                try:
+                    yield
+                finally:
+                    cleanup.cancel()
+                    await asyncio.gather(cleanup, return_exceptions=True)
         finally:
             jobs.clear()
             guide_batches.clear()
@@ -65,6 +101,28 @@ def home():
 @app.get("/api/health")
 def health():
     return {"service": "PreViz Studio", "exports": True, "blender": bool(shutil.which(os.getenv("BLENDER", "blender")))}
+
+
+class ModelReference(BaseModel):
+    name: str = Field(min_length=1, max_length=512)
+    sha256: str | None = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class Project(BaseModel):
+    format: Literal["PreViz Studio"]
+    version: Literal[1]
+    model: ModelReference
+    savedAt: str
+    cameras: dict
+    settings: dict
+
+
+@app.post("/api/projects")
+def write_project(project: Project, backup: bool = False):
+    try:
+        return {"path": save_project(ROOT, project.model_dump(), backup)}
+    except (ValueError, OSError):
+        raise HTTPException(500, "Could not save the project. Check disk space and permissions.")
 
 
 def blender(folder, source, script, output):
@@ -148,6 +206,7 @@ def run(folder, source, preview, shot=None):
             job["error"] = "Could not save the render in the project’s Renders folder."
         job["status"] = "error"
     finally:
+        job["_finished"] = monotonic()
         if not preview or job.get("error"):
             discard(folder)
 
@@ -220,6 +279,7 @@ def scene_source(scene_id):
     source_job = jobs.get(scene_id, {})
     if source_job.get("status") != "done" or "key" not in source_job:
         raise HTTPException(404, "Reopen the Blender set to render it.")
+    source_job["_claimed"] = True
     return CACHE / scene_id / "source.blend"
 
 
@@ -235,7 +295,8 @@ def release_scene(scene_id: str):
 
 @app.post("/api/scenes/{scene_id}/loaded")
 def preview_loaded(scene_id: str):
-    folder = scene_source(scene_id).parent
+    with scene_lock:
+        folder = scene_source(scene_id).parent
     for name in ("preview.glb", "preview.json", "blender.log"):
         (folder / name).unlink(missing_ok=True)
     return {"loaded": True}
@@ -287,7 +348,7 @@ def run_batch(folder, source, shots, output):
         finally:
             discard(work)
     discard(folder)
-    job.update(failed=failed, status="done")
+    job.update(failed=failed, status="done", _finished=monotonic())
 
 
 def create_output(model):
@@ -307,7 +368,9 @@ class Guides(BaseModel):
 def start_guides(plan: Guides):
     output = create_output(plan.modelName)
     key = uuid.uuid4().hex
-    guide_batches[key] = (output, plan.frames, plan.cameraNames)
+    with scene_lock:
+        guide_batches[key] = dict(output=output, frames=plan.frames, names=plan.cameraNames,
+                                  touched=monotonic(), active=set())
     return {"id": key, "output": str(output)}
 
 
@@ -315,9 +378,24 @@ def start_guides(plan: Guides):
 async def save_guide(batch_id: str, number: int,
                      style: Literal["viewport", "clay", "flat", "depth"], request: Request):
     key = f"{number}-{style}"
-    output, frames, names = guide_batches.get(batch_id, (None, {}, {}))
-    if key not in frames or not 0 <= number < 2**53:
-        raise HTTPException(404, "Unknown batch or camera.")
+    with scene_lock:
+        plan = guide_batches.get(batch_id)
+        if not plan or key not in plan["frames"] or key in plan["active"] or not 0 <= number < 2**53:
+            raise HTTPException(404, "Unknown batch or camera.")
+        plan["active"].add(key)
+    try:
+        image = await upload_frame(plan, key, number, style, request)
+        plan["frames"].pop(key)
+        return {"saved": True, "filename": image.name}
+    finally:
+        with scene_lock:
+            plan["active"].remove(key)
+            plan["touched"] = monotonic()
+            if not plan["frames"]:
+                guide_batches.pop(batch_id, None)
+
+
+async def upload_frame(plan, key, number, style, request):
     data = bytearray()
     async for block in request.stream():
         if len(data) + len(block) > 64 * 1024**2:
@@ -326,13 +404,10 @@ async def save_guide(batch_id: str, number: int,
     if not data.startswith(b"\x89PNG\r\n\x1a\n") or not data.endswith(b"IEND\xaeB`\x82"):
         raise HTTPException(400, "Expected a PNG image.")
     try:
-        image = save_frame(output, data, style, number, frames[key], names.get(number, ""))
+        return await asyncio.to_thread(save_frame, plan["output"], data, style, number,
+                                       plan["frames"][key], plan["names"].get(number, ""))
     except OSError:
         raise HTTPException(500, "Could not save the preview PNG.")
-    frames.pop(key, None)
-    if not frames:
-        guide_batches.pop(batch_id, None)
-    return {"saved": True, "filename": image.name}
 
 
 @app.post("/api/batch/{scene_id}")
@@ -350,7 +425,7 @@ def batch(scene_id: str, shots: list[SavedShot]):
 
 @app.get("/api/jobs/{job_id}")
 def progress(job_id: str):
-    state = jobs.get(job_id, {}).copy()
+    state = {k: v for k, v in jobs.get(job_id, {}).copy().items() if not k.startswith("_")}
     if not state:
         raise HTTPException(404, "Job expired. Reopen your set.")
     work = CACHE / job_id / state.get("batch_camera", "")

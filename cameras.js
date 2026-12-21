@@ -92,6 +92,35 @@ export async function cameraLibrary(scene, change) {
           legacy = localStorage.getItem(legacyKey)
           next = migrate(scene, views, legacy)
         }
+        if (change?.type === 'restore') {
+          const read = views.index('scene').getAll(scene)
+          read.onsuccess = () => {
+            const old = read.result.reverse()
+            const { expected, replacement } = change
+            if (
+              next !== expected.next ||
+              old.length !== expected.views.length ||
+              old.some(
+                (v, i) =>
+                  v.id !== expected.views[i].id ||
+                  v.revision !== expected.views[i].revision,
+              )
+            ) {
+              failure = new CameraConflict(
+                'Cameras changed in another tab. Review the current views and try again.',
+              )
+              tx.abort()
+              return
+            }
+            for (const view of old) views.delete([scene, view.number])
+            for (const view of replacement.views)
+              views.add({ ...view, scene, revision: Date.now() })
+            next = replacement.next
+            sequences.put(next, scene)
+            snapshot = views.index('scene').getAll(scene)
+          }
+          return
+        }
         if (change?.type === 'create') {
           const number = next++
           saved = {

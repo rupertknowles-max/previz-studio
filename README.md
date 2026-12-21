@@ -77,6 +77,14 @@ Each camera has a stable ID, included in render metadata as `camera.id`. Tabs in
 
 To retrieve cameras for an imported GLB, reopen the same file with its original filename, size and modification date. Clearing site data removes saved views.
 
+## Project files and recovery
+
+Open **Project → Project files → Save project** to write a portable `.previz.json` snapshot to `Projects/<model>-<fingerprint>/`. It includes the model name and fingerprint, camera sequence, thumbnails, notes, current pose, framing, lighting, render settings and viewer guides. Keep the original model alongside the file when moving computers. Renders stay in `Renders/`. Browser session saving continues independently. Save the project again to update its disk copy.
+
+Load the model first, then choose **Open project…** and select the JSON file. Confirm to replace the current cameras and settings. For a revised model, check the warning and review framing and thumbnails because changes to scene bounds can shift the shots. Saving over a project preserves the previous version. Restoring also backs up the current session before applying changes. Open a file from the adjacent `Backups/` folder to recover it. The server keeps the last ten backups for each project. Standalone HTML uses browser downloads instead.
+
+The local server expires unclaimed Blender imports after 30 minutes and inactive preview batches after an hour. It keeps up to 100 completed job records for up to a day, checked each minute. This limits the lifetime of old result links. Saved renders stay on disk. PNGs and sidecars are fully staged before publication with the PNG published last. Use a local filesystem with hard-link support.
+
 ## Composition guides and batch renders
 
 Open **Project → Render settings** in any scene. Desert House and GLB files default to 4K. Blender files default to 1080p and enable Cycles, scene lighting and batch output. Choose 720p, 1080p, 2K or 4K for 1280, 1920, 2048 or 3840 pixels on the long edge. The camera's aspect ratio determines the other dimension.

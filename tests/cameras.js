@@ -262,3 +262,60 @@ test('failed migration leaves legacy data intact and allows retry', async (t) =>
   await p.click('#save')
   assert.equal(await p.inputValue('#cameraName'), 'Camera 07')
 })
+
+test('project save, restore, model warning and rollback protection', async (t) => {
+  const open = await setup(t)
+  const p = await open()
+  await p.click('#help')
+  await p.waitForSelector('#shortcuts[open]')
+  await p.click('#close')
+  let saved, backup
+  await p.route('**/api/projects*', (route) => {
+    const req = route.request()
+    if (req.url().includes('?backup')) backup = req.postDataJSON()
+    else saved = req.postDataJSON()
+    return route.fulfill({ json: { path: 'Projects/Test/Test.previz.json' } })
+  })
+  await start(p)
+  await p.fill('#cameraName', 'Entry')
+  await p.fill('#cameraNotes', 'Door opens')
+  await submit(p)
+  await p.click('#adjust')
+  await p.click('#projectFiles summary')
+  await p.click('#saveProject')
+  await ready(p)
+  assert.equal(saved.cameras.views[0].name, 'Entry')
+  assert.equal(saved.cameras.views[0].notes, 'Door opens')
+  const upload = (data) =>
+    p.setInputFiles('#projectFile', {
+      name: 'Test.previz.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(data)),
+    })
+  await upload({ ...saved, cameras: { next: 1, views: [{}] } })
+  await ready(p)
+  assert.match(await p.textContent('#projectStatus'), /Invalid project/)
+  assert.equal(backup, undefined)
+  saved.model.name = 'Earlier revision'
+  saved.settings.fields.resolution = '1280'
+  saved.settings.pose.lens = 50
+  await upload(saved)
+  await p.waitForSelector('#restoreProject[open]')
+  assert.match(await p.textContent('#restoreMessage'), /Different model/)
+  const b = await open()
+  await start(b)
+  await submit(b)
+  await p.click('#confirmRestore')
+  await ready(p)
+  assert.match(await p.textContent('#projectStatus'), /another tab/)
+  assert.equal((await names(p)).length, 2)
+  await upload(saved)
+  await p.click('#confirmRestore')
+  await ready(p)
+  assert.equal(backup.cameras.views.length, 2)
+  assert.deepEqual(await names(p), ['Entry'])
+  await reload(p)
+  assert.equal(await p.inputValue('#resolution'), '1280')
+  assert.equal(await p.textContent('#lens span'), '50 mm')
+  assert.deepEqual(await names(p), ['Entry'])
+})

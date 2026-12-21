@@ -1239,3 +1239,19 @@ button:disabled {
 #retryCameras {
   text-decoration: underline;
 }
+
+#projectFiles button {
+  font-size: 12px;
+  background: #303135;
+  justify-content: center;
+  flex: 1;
+}
+#projectFiles button:hover,
+#confirmRestore {
+  color: var(--orange);
+}
+#projectStatus,
+#restoreMessage {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}

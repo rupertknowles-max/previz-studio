@@ -1,4 +1,8 @@
 """Numbered render folders and matching PNG/JSON exports."""
+from contextlib import contextmanager, ExitStack
+import os
+from pathlib import Path
+import tempfile
 import json
 import re
 import struct
@@ -49,6 +53,22 @@ def frame_name(folder, style, number, camera_name):
     return model + suffix + ".png"
 
 
+@contextmanager
+def staged_file(folder, data):
+    # Same filesystem as the destination so publication is atomic.
+    with tempfile.NamedTemporaryFile(dir=folder, prefix=".previz-", suffix=".tmp", delete=False) as file:
+        path = Path(file.name)
+        try:
+            file.write(data)
+            file.flush()
+            os.fsync(file.fileno())
+            file.close()
+            yield path
+        finally:
+            file.close()
+            path.unlink(missing_ok=True)
+
+
 def save_frame(folder, png, style, number, metadata, camera_name=""):
     image = folder / frame_name(folder, style, number, camera_name)
     sidecar = image.with_suffix(".json")
@@ -56,17 +76,16 @@ def save_frame(folder, png, style, number, metadata, camera_name=""):
         payload = (json.dumps(dict(metadata, image=image.name), ensure_ascii=False,
                               indent=2, allow_nan=False) + "\n").encode()
         png = embed(png, payload)
-    created = []
-    try:
-        with image.open("xb") as file:
-            created.append(image)
-            file.write(png)
+    # Publish the complete PNG last. Hard links refuse to replace existing files.
+    with ExitStack() as stack:
+        staged = stack.enter_context(staged_file(folder, png))
         if metadata is not None:
-            with sidecar.open("xb") as file:
-                created.append(sidecar)
-                file.write(payload)
-    except OSError:
-        for path in created:
-            path.unlink(missing_ok=True)
-        raise
+            info = stack.enter_context(staged_file(folder, payload))
+            os.link(info, sidecar)
+        try:
+            os.link(staged, image)
+        except OSError:
+            if metadata is not None:
+                sidecar.unlink(missing_ok=True)
+            raise
     return image

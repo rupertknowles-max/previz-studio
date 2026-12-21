@@ -57,11 +57,14 @@ export function preferences({ refresh, getPose, restorePose, warn }) {
     showCamera(strip.hidden)
     saveLayout()
   }
-  function saveViewer() {
-    write(viewerKey, {
+  function viewerSnapshot() {
+    return {
       enabled: !$('#matte').hidden,
       ...Object.fromEntries(viewerControls.map((el) => [el.id, value(el)])),
-    })
+    }
+  }
+  function saveViewer() {
+    write(viewerKey, viewerSnapshot())
   }
   $('#resetViewer').onclick = () => {
     $('#matte').hidden = false
@@ -69,13 +72,15 @@ export function preferences({ refresh, getPose, restorePose, warn }) {
     saveViewer()
     refresh()
   }
-  function save() {
-    clearTimeout(timer)
-    if (!key) return
-    write(key, {
+  function snapshot() {
+    return {
       fields: Object.fromEntries(controls.map((el) => [el.id, value(el)])),
       pose: getPose(),
-    })
+    }
+  }
+  function save() {
+    clearTimeout(timer)
+    if (key) write(key, snapshot())
   }
   function schedule() {
     clearTimeout(timer)
@@ -101,7 +106,9 @@ export function preferences({ refresh, getPose, restorePose, warn }) {
     if (typeof layout[section.id] === 'boolean')
       details.open = layout[section.id]
     details.ontoggle = saveLayout
-    section.querySelector('.resetSection').onclick = () => {
+    const reset = section.querySelector('.resetSection')
+    if (!reset) continue
+    reset.onclick = () => {
       for (const el of controls) {
         if (section.contains(el)) restore(el, defaults[el.id])
       }
@@ -126,7 +133,18 @@ export function preferences({ refresh, getPose, restorePose, warn }) {
     restorePose(pose)
     refresh()
   }
-  return { load, save, schedule, saveViewer }
+  function applyProject({ fields, pose, viewer }) {
+    for (const el of controls) restore(el, fields[el.id] ?? defaults[el.id])
+    $('#matte').hidden = viewer.enabled === false
+    for (const el of viewerControls)
+      restore(el, viewer[el.id] ?? defaults[el.id])
+    restorePose(pose)
+    refresh()
+    saveViewer()
+    save()
+  }
+  const project = () => ({ ...snapshot(), viewer: viewerSnapshot() })
+  return { load, save, schedule, saveViewer, project, applyProject }
 }
 
 export function summaries(style, resolution) {
