@@ -560,7 +560,13 @@ main,
   max-height: 7.5em;
   overflow: auto;
 }
-#list {
+#list:empty {
+  display: none;
+}
+#list,
+#empty {
+  flex: 1;
+  min-height: 0;
   overflow: auto;
 }
 #empty {
@@ -829,6 +835,29 @@ button:disabled {
 }
 #batchPanel {
   flex: none;
+  border-top: 1px solid #343538;
+  padding-top: 10px;
+}
+@media (max-height: 590px) {
+  #shots {
+    padding-block: 6px;
+    gap: 6px;
+  }
+  #dismiss,
+  #save,
+  #batch {
+    height: 32px;
+  }
+  #batchPanel {
+    padding-top: 4px;
+  }
+  #batchSettings {
+    margin-bottom: 2px;
+  }
+  #batchInfo {
+    margin-top: 4px;
+    max-height: 3em;
+  }
 }
 .time[hidden],
 #sceneLightNote[hidden] {
