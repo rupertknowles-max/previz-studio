@@ -27,6 +27,7 @@ import {
   Trash2,
   Box,
   ChevronDown,
+  ChevronUp,
   Camera,
   Keyboard,
   Aperture,
@@ -71,6 +72,7 @@ createIcons({
     Plus,
     Box,
     ChevronDown,
+    ChevronUp,
     Camera,
     Keyboard,
     Aperture,
@@ -191,7 +193,20 @@ const syncCamera = cameraControls(
     dirty = true
   },
 )
+function toggleViewer(open) {
+  $('#viewerSettings').hidden = !open
+  $('#viewerToggle').ariaExpanded = String(open)
+  if (open) menu.hidden = true
+}
+$('#viewerToggle').onclick = () => toggleViewer($('#viewerSettings').hidden)
+for (const event of ['pointerdown', 'focusin']) {
+  document.addEventListener(event, (e) => {
+    if (!$('#viewerSettings').hidden && !e.target.closest('.gridGroup'))
+      toggleViewer(false)
+  })
+}
 setupSettings(updateTime, () => {
+  prefs.saveViewer()
   overlays(ratio)
   dirty = true
 })
@@ -276,13 +291,14 @@ function popup(id, items, current, select) {
     }
     if (id === '#scene') appendRecent()
     const rect = trigger.getBoundingClientRect()
+    const below = rect.top < innerHeight / 2
+    const available = below ? innerHeight - rect.bottom : rect.top
+    menu.style.maxHeight = Math.min(innerHeight * 0.6, available - 14) + 'px'
     menu.hidden = false
     menu.style.left =
       Math.min(rect.left, innerWidth - menu.offsetWidth - 6) + 'px'
     menu.style.top =
-      (rect.top < innerHeight / 2
-        ? rect.bottom + 8
-        : rect.top - menu.offsetHeight - 8) + 'px'
+      (below ? rect.bottom + 8 : rect.top - menu.offsetHeight - 8) + 'px'
   }
 }
 document.addEventListener('pointerdown', (e) => {
@@ -296,7 +312,8 @@ function aspectRatio(aspect) {
 }
 function setFraming(mm, aspect) {
   lens = mm
-  $('#lens span').textContent = lens + ' mm'
+  $('#cameraToggle span').textContent = $('#lens span').textContent =
+    lens + ' mm'
   $('#ratio').value = aspect
   const next = aspectRatio(aspect)
   if (next === ratio) return updateProjection()
@@ -394,10 +411,7 @@ function rememberPanel() {
 }
 function toggleSettings(open) {
   menu.hidden = true
-  if (open) {
-    toggleSidebar(false)
-    syncCamera()
-  }
+  if (open) toggleSidebar(false)
   inspector.hidden = !open
   if (open) inspector.scrollTop = 0
   $('#adjust').ariaExpanded = String(open)
@@ -499,7 +513,6 @@ const prefs = preferences({
     updateOptions()
     overlays(ratio)
   },
-  resetCamera: reset,
   getPose: () => ({
     position: camera.position.toArray(),
     rotation: camera.quaternion.toArray(),
@@ -827,7 +840,10 @@ const arrows = {
 const holdStarts = new Map()
 window.onkeydown = (e) => {
   if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
-    if (!menu.hidden) menu.hidden = true
+    if (!$('#viewerSettings').hidden) {
+      toggleViewer(false)
+      $('#viewerToggle').focus()
+    } else if (!menu.hidden) menu.hidden = true
     else if (!inspector.hidden) toggleSettings(false)
     else toggleSidebar(false)
   }
@@ -838,14 +854,13 @@ window.onkeydown = (e) => {
     e.altKey
   )
     return
-  // Allow rendering immediately after choosing an option in Adjust.
+  // Allow rendering immediately after choosing an option in Project.
   if (e.code === 'KeyP' && !e.target.matches('input[type=number]')) {
     e.preventDefault()
     if (!e.repeat) $('#render').click()
     return
   }
-  if (e.target.matches('#inspector input[type=number], #inspector select'))
-    return
+  if (e.target.matches('input[type=number], select')) return
   if (Object.hasOwn(arrows, e.code)) {
     if (e.target.matches('input')) return
     e.preventDefault()
@@ -939,9 +954,10 @@ function loop(now) {
     dirty = true
   }
   if (dirty) {
-    if (!inspector.hidden || !$('#cameraReadout').hidden) syncCamera()
+    if (!$('#cameraSettings').hidden || !$('#cameraReadout').hidden)
+      syncCamera()
     if (!sidebar.hidden) markCurrent()
-    summaries(lens, aspectLabel(), styleName(), resolutionName())
+    summaries(styleName(), resolutionName())
     prefs.schedule()
     draw()
     dirty = false
@@ -954,7 +970,7 @@ function setBusy(busy) {
   $('#render').disabled = $('#scene').disabled = busy
   $('#sceneLightNote').disabled = busy
   for (const el of document.querySelectorAll(
-    '#inspector input:not([type=number]), #inspector select, .resetSection, #hour, #marks button',
+    '#inspector input, #inspector select, .resetSection, #ratio, #hour, #marks button',
   ))
     el.disabled = busy
   updateBatch()
@@ -1178,4 +1194,4 @@ $('#render').onclick = async () => {
   }
 }
 
-resumeScene()
+resumeScene().then(prefs.saveViewer)

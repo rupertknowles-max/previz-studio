@@ -21,7 +21,11 @@
         ><i data-lucide="chevron-down"></i>
       </button>
       <input type="file" id="file" accept=".glb,.blend" hidden />
-      <button id="help" title="Camera controls" aria-label="Camera controls">
+      <button
+        id="help"
+        title="Keyboard shortcuts"
+        aria-label="Keyboard shortcuts"
+      >
         <i data-lucide="keyboard"></i><span>Controls</span>
       </button>
       <button
@@ -35,145 +39,100 @@
       </button>
       <button
         id="adjust"
-        title="Shot settings (I)"
-        aria-label="Shot settings"
+        title="Project settings (I)"
+        aria-label="Project settings"
         aria-expanded="false"
         aria-controls="inspector"
       >
-        <i data-lucide="sliders-horizontal"></i><span>Adjust</span>
+        <i data-lucide="sliders-horizontal"></i><span>Project</span>
       </button>
       <button id="render" aria-keyshortcuts="P">
         <i data-lucide="camera"></i><span>Render 4K</span>
       </button>
     </header>
     <div class="workspace">
-      <main>
-        <section id="frame">
-          <canvas tabindex="0" aria-label="Camera view"></canvas>
-          <div id="matte">
-            <svg
-              id="guides"
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              <path id="lines"></path>
-              <path id="safeLines"></path>
-            </svg>
-            <div id="cross"></div>
-            <div id="corners"><b></b><b></b><b></b><b></b></div>
+      <div class="stage">
+        <main>
+          <section id="frame">
+            <canvas tabindex="0" aria-label="Camera view"></canvas>
+            <div id="matte">
+              <svg
+                id="guides"
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path id="lines"></path>
+                <path id="safeLines"></path>
+              </svg>
+              <div id="cross"></div>
+              <div id="corners"><b></b><b></b><b></b><b></b></div>
+            </div>
+            <div id="cameraReadout" hidden>
+              <span>X <strong></strong></span>
+              <span>Y <strong></strong></span>
+              <span>Z <strong></strong></span>
+              <span>Yaw <strong></strong></span>
+              <span>Pitch <strong></strong></span>
+            </div>
+          </section>
+        </main>
+        <section id="cameraSettings" hidden aria-label="Camera controls">
+          <div class="poseFields">
+            <label>X<input id="posX" type="number" step="0.1" /></label>
+            <label>Y<input id="posY" type="number" step="0.1" /></label>
+            <label title="Height in scene units"
+              >Z<input id="posZ" type="number" step="0.1"
+            /></label>
+            <label>Yaw °<input id="yaw" type="number" step="0.5" /></label>
+            <label
+              >Pitch °<input
+                id="pitch"
+                type="number"
+                step="0.5"
+                min="-89.67"
+                max="89.67"
+            /></label>
           </div>
-          <div id="cameraReadout" hidden>
-            <span>X <strong></strong></span>
-            <span>Y <strong></strong></span>
-            <span>Z <strong></strong></span>
-            <span>Yaw <strong></strong></span>
-            <span>Pitch <strong></strong></span>
+          <div class="framingFields">
+            <div>
+              <label for="lens">Lens</label
+              ><button
+                id="lens"
+                title="Drag to change focal length or click for presets"
+              >
+                <i data-lucide="aperture"></i><span>35 mm</span
+                ><i data-lucide="chevron-down"></i>
+              </button>
+            </div>
+            <label
+              >Aspect ratio<select id="ratio">
+                <option>2.39:1</option>
+                <option>2:1</option>
+                <option>1.85:1</option>
+                <option>16:9</option>
+                <option>3:2</option>
+                <option>4:3</option>
+                <option>1:1</option>
+                <option>9:16</option>
+              </select></label
+            ><button
+              id="reset"
+              title="Reset camera position (R)"
+              aria-label="Reset camera position"
+            >
+              <i data-lucide="rotate-ccw"></i>
+            </button>
           </div>
         </section>
-      </main>
-      <aside id="inspector" hidden aria-label="Shot settings">
+      </div>
+      <aside id="inspector" hidden aria-label="Project settings">
         <div class="row">
-          <h2>Shot settings</h2>
-          <button id="hideSettings" aria-label="Close shot settings">
+          <h2>Project</h2>
+          <button id="hideSettings" aria-label="Close project settings">
             <i data-lucide="x"></i>
           </button>
         </div>
-        <section class="adjustSection" id="cameraSettings">
-          <details>
-            <summary>Camera position<small></small></summary>
-            <div class="section">
-              <small>Blender axes · Scene units</small>
-              <div class="coords">
-                <label>X<input id="posX" type="number" step="0.1" /></label>
-                <label>Y<input id="posY" type="number" step="0.1" /></label>
-                <label
-                  >Z · Height<input id="posZ" type="number" step="0.1"
-                /></label>
-              </div>
-              <div class="coords">
-                <label
-                  >Yaw (°)<input id="yaw" type="number" step="0.5"
-                /></label>
-                <label
-                  >Pitch (°)<input
-                    id="pitch"
-                    type="number"
-                    step="0.5"
-                    min="-89.67"
-                    max="89.67"
-                /></label>
-              </div>
-            </div>
-          </details>
-          <button
-            class="resetSection"
-            aria-label="Reset camera position"
-            title="Reset camera position"
-          >
-            <i data-lucide="rotate-ccw"></i>
-          </button>
-        </section>
-        <section class="adjustSection" id="composition">
-          <details>
-            <summary>Composition<small></small></summary>
-            <div class="section">
-              <label class="row"
-                >Aspect ratio<select id="ratio">
-                  <option>2.39:1</option>
-                  <option>2:1</option>
-                  <option>1.85:1</option>
-                  <option>16:9</option>
-                  <option>3:2</option>
-                  <option>4:3</option>
-                  <option>1:1</option>
-                  <option>9:16</option>
-                </select></label
-              >
-              <label class="row"
-                >Guide<select id="guide">
-                  <option value="off">None</option>
-                  <option value="thirds">Rule of thirds</option>
-                  <option value="gold">Golden ratio</option>
-                  <option value="center">Center lines</option>
-                  <option value="diagonal">Diagonals</option>
-                </select></label
-              >
-              <label class="row"
-                >Frame mask<select id="mask">
-                  <option value="0">None</option>
-                  <option value="2.39">2.39:1 Scope</option>
-                  <option value="2">2:1</option>
-                  <option value="1.85">1.85:1 Flat</option>
-                  <option value="1.77777778">16:9</option>
-                  <option value="1.33333333">4:3</option>
-                  <option value="1">1:1</option>
-                  <option value="0.5625">9:16</option>
-                </select></label
-              >
-              <label class="row"
-                >Safe areas<input type="checkbox" id="safe"
-              /></label>
-              <label class="row"
-                >Viewfinder<input type="checkbox" id="finder" checked
-              /></label>
-              <label class="row"
-                >Camera position<input type="checkbox" id="showPosition"
-              /></label>
-              <small
-                >Aspect ratio sets the output shape. Guides and masks are
-                preview only.</small
-              >
-            </div>
-          </details>
-          <button
-            class="resetSection"
-            aria-label="Reset composition"
-            title="Reset composition"
-          >
-            <i data-lucide="rotate-ccw"></i>
-          </button>
-        </section>
         <section class="adjustSection" id="renderOptions">
           <details open>
             <summary>Render settings<small></small></summary>
@@ -345,26 +304,82 @@
     <footer>
       <div class="settings">
         <div>
-          <label for="lens">Lens</label
-          ><button
-            id="lens"
-            title="Drag to change focal length or click for presets"
+          <label for="cameraToggle">Camera</label>
+          <button
+            id="cameraToggle"
+            title="Camera controls"
+            aria-label="Camera controls"
+            aria-expanded="false"
+            aria-controls="cameraSettings"
           >
-            <i data-lucide="aperture"></i><span>35 mm</span
-            ><i data-lucide="chevron-down"></i>
+            <i data-lucide="camera"></i><span>35 mm</span>
           </button>
         </div>
         <div>
           <label>View</label>
           <div class="group">
-            <button
-              id="grid"
-              title="Rule of thirds (G)"
-              aria-label="Rule of thirds"
-              aria-pressed="false"
-            >
-              <i data-lucide="grid-3x3"></i>
-            </button>
+            <div class="gridGroup">
+              <button
+                id="grid"
+                title="Rule of thirds (G)"
+                aria-label="Rule of thirds"
+                aria-pressed="false"
+              >
+                <i data-lucide="grid-3x3"></i>
+              </button>
+              <button
+                id="viewerToggle"
+                title="Viewer settings"
+                aria-label="Viewer settings"
+                aria-expanded="false"
+                aria-controls="viewerSettings"
+              >
+                <i data-lucide="chevron-up"></i>
+              </button>
+              <section id="viewerSettings" aria-label="Viewer settings" hidden>
+                <div class="row">
+                  <h2>Viewer settings</h2>
+                  <button
+                    id="resetViewer"
+                    title="Reset viewer settings"
+                    aria-label="Reset viewer settings"
+                  >
+                    <i data-lucide="rotate-ccw"></i>
+                  </button>
+                </div>
+                <label class="row"
+                  >Guide<select id="guide">
+                    <option value="off">None</option>
+                    <option value="thirds">Rule of thirds</option>
+                    <option value="gold">Golden ratio</option>
+                    <option value="center">Center lines</option>
+                    <option value="diagonal">Diagonals</option>
+                  </select></label
+                >
+                <label class="row"
+                  >Frame mask<select id="mask">
+                    <option value="0">None</option>
+                    <option value="2.39">2.39:1 Scope</option>
+                    <option value="2">2:1</option>
+                    <option value="1.85">1.85:1 Flat</option>
+                    <option value="1.77777778">16:9</option>
+                    <option value="1.33333333">4:3</option>
+                    <option value="1">1:1</option>
+                    <option value="0.5625">9:16</option>
+                  </select></label
+                >
+                <label class="row"
+                  >Safe areas<input type="checkbox" id="safe"
+                /></label>
+                <label class="row"
+                  >Viewfinder<input type="checkbox" id="finder" checked
+                /></label>
+                <label class="row"
+                  >Camera position<input type="checkbox" id="showPosition"
+                /></label>
+                <small>Overlays only appear in the viewport.</small>
+              </section>
+            </div>
             <button
               id="positionToggle"
               title="Show camera position"
@@ -372,13 +387,6 @@
               aria-pressed="false"
             >
               <i data-lucide="map-pin"></i>
-            </button>
-            <button
-              id="reset"
-              title="Reset camera (R)"
-              aria-label="Reset camera"
-            >
-              <i data-lucide="rotate-ccw"></i>
             </button>
             <button
               id="expand"
@@ -416,6 +424,8 @@
     <dialog>
       <button id="close" aria-label="Close"><i data-lucide="x"></i></button>
       <h2>Camera controls</h2>
+      <p>Camera strip <kbd>Click the camera below the viewer</kbd></p>
+      <p>Position and angles <kbd>Drag values or type to edit</kbd></p>
       <p>Focal length <kbd>Drag Lens or click for presets</kbd></p>
       <p>Look around <kbd>Drag</kbd></p>
       <p>Pan <kbd>Right drag · Two fingers</kbd></p>
@@ -423,7 +433,7 @@
       <p>Turn left / right <kbd>← / →</kbd></p>
       <p>Pitch up / down <kbd>↑ / ↓</kbd></p>
       <p>Saved cameras / Save view <kbd>C / V</kbd></p>
-      <p>Shot settings <kbd>I</kbd></p>
+      <p>Project settings <kbd>I</kbd></p>
       <p>Render current view <kbd>P</kbd></p>
       <p>Move down / up <kbd>Q / E</kbd></p>
       <p>All camera movement ×3 <kbd>Shift</kbd></p>

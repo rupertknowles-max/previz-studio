@@ -23,7 +23,7 @@ On Windows use `.venv\Scripts\activate` to activate the virtual environment. If 
 
 1. Open [PreViz Studio](http://127.0.0.1:8000) on the machine running the server.
 2. Click **Desert House → Courtyard · Blender**. The sample opens at 14:00 with a 35 mm lens.
-3. Adjust the camera, save with V and recall a thumbnail. Click **Render 1080p** to save a viewport PNG. For a Blender render, open **Adjust**, choose **Cycles** and click **Render 1080p**.
+3. Adjust the camera, save with V and recall a thumbnail. Click **Render 1080p** to save a viewport PNG. For a Blender render, open **Project**, choose **Cycles** and click **Render 1080p**.
 4. Find the saved files in the project’s **Renders** folder. The Cycles viewer also offers **Download PNG** for an extra copy.
 
 To use your own scene, choose **File → External Data → Pack Resources** in Blender, save a copy, then choose **Open .blend…** in the scene menu. The server accepts a single file up to 512 MiB. Assets referenced by relative paths and linked libraries may be missing. Use matching viewport and render visibility and apply or realize instances as needed. An active perspective camera provides a starting pose. Lens and framing come from the app.
@@ -47,19 +47,19 @@ The browser stores recent entries in IndexedDB and preferences as JSON in localS
 ## Try a shot
 
 1. Drag to look, right-drag to pan, and scroll to dolly. WASD moves the camera, Q and E change height, and Shift increases movement speed. On touchscreens, use two fingers to pan and pinch to dolly.
-2. Drag **Lens** right or up to increase focal length, or left or down to decrease it (14–135 mm). Click for presets. Choose **Adjust → Composition → Aspect ratio** to change the output shape. The lens model uses a fixed 36 mm horizontal sensor width. Aspect changes crop or extend the vertical field of view.
+2. Drag **Lens** right or up to increase focal length, or left or down to decrease it (14–135 mm). Click for presets. Choose **Aspect ratio** in the camera strip to change the output shape. The lens model uses a fixed 36 mm horizontal sensor width. Aspect changes crop or extend the vertical field of view.
 3. Drag the time control or click a sun or moon marker. Sunrise is at 06:00 and sunset at 18:00. Lighting is artistic and does not simulate a geographic location.
 4. Press G for thirds, R to restore the camera position, or F for browser fullscreen.
-5. Press **P** or click **Render** to render the current view using the settings selected in **Adjust**.
-6. For a Blender set, choose 4K in **Adjust**. Click **Render 4K**. The PNG excludes the viewfinder and uses 3840 pixels on the long edge. At 16:9 this gives 3840 × 2160, at 2.39:1 it gives 3840 × 1607, and at 9:16 it gives 2160 × 3840.
+5. Press **P** or click **Render** to render the current view using the settings selected in **Project**.
+6. For a Blender set, choose 4K in **Project**. Click **Render 4K**. The PNG excludes the viewfinder and uses 3840 pixels on the long edge. At 16:9 this gives 3840 × 2160, at 2.39:1 it gives 3840 × 1607, and at 9:16 it gives 2160 × 3840.
 
-## Adjust the shot
+## Camera, Project and viewer settings
 
-Open **Adjust** (sliders icon) or press **I**. Select a heading to expand or collapse it. Multiple sections can stay open. The reset icon restores just that section. PreViz Studio remembers the layout across scenes and saves the current camera, framing, time, render settings, colour and composition separately for each scene. A changed Blender file has a new scene identity.
+Open **Project** (sliders icon) or press **I**. Select a heading to expand or collapse it. Multiple sections can stay open. The reset icon restores just that section. PreViz Studio remembers the layout across scenes and saves the current camera, framing, time, render settings, and colour separately for each scene. A changed Blender file has a new scene identity.
 
-- **Camera position** uses Blender axes and original scene units. X and Y move across the set. Z is camera height relative to the scene origin, independent of the floor under the camera. Enter yaw and pitch in degrees. Values follow camera movement and are included in saved views.
+- **Camera strip** opens and closes with the camera button below the viewport. Drag a number horizontally to adjust it or click and type an exact value. The strip also contains the lens, aspect ratio and position reset. The app remembers whether the strip is open. Camera position uses Blender axes and original scene units. X and Y move across the set. Z is camera height relative to the scene origin, independent of the floor under the camera. Enter yaw and pitch in degrees. Values follow camera movement and are included in saved views.
 - **Lighting** rotates the sun up to 180° either way from its time-of-day direction. Cloud cover changes sky appearance, direct sunlight and ambient fill. Light intensity scales the sun and sky together from 0% to 200%. Set lights and emissive materials stay independent. Reset restores the default lighting mode and sliders while preserving the time of day. Lighting remains independent of saved cameras.
-- **Composition** includes an optional **Camera position** readout along the bottom of the viewport. Use the pin beside the grid button under **View** to toggle it. It shows X, Y, Z, yaw and pitch in the same units as the camera controls. The guide menu offers thirds, golden ratio, center lines or diagonals. G toggles the selected guide. Safe areas mark 5% and 10% insets. The viewfinder switch controls the center mark and corners. A frame mask previews another crop without changing the export. Use **Aspect ratio** to change the saved image dimensions. Thumbnails and renders omit overlays.
+- **Viewer settings** opens from the arrow next to the grid. These preferences apply across scenes. The menu includes an optional **Camera position** readout along the bottom of the viewport. Use the pin beside the grid button under **View** to toggle it. It shows X, Y, Z, yaw and pitch in the same units as the camera controls. The guide menu offers thirds, golden ratio, center lines or diagonals. G toggles the selected guide. Safe areas mark 5% and 10% insets. The viewfinder switch controls the center mark and corners. A frame mask previews another crop without changing the export. Use **Aspect ratio** to change the saved image dimensions. Thumbnails and renders omit overlays.
 
 Cycles uses a procedural cloud texture and softens sunlight with increasing cloud cover. Its cloud pattern and shadows differ from the real-time preview. GLB imports retain a neutral backdrop and receive the lighting adjustments.
 
@@ -73,7 +73,7 @@ Cameras and thumbnails are stored locally in this browser per scene. To retrieve
 
 ## Composition guides and batch renders
 
-Open **Adjust → Render settings** in any scene. Desert House and GLB files default to 4K. Blender files default to 1080p and enable Cycles, scene lighting and batch output. Choose 720p, 1080p, 2K or 4K for 1280, 1920, 2048 or 3840 pixels on the long edge. The camera's aspect ratio determines the other dimension.
+Open **Project → Render settings** in any scene. Desert House and GLB files default to 4K. Blender files default to 1080p and enable Cycles, scene lighting and batch output. Choose 720p, 1080p, 2K or 4K for 1280, 1920, 2048 or 3840 pixels on the long edge. The camera's aspect ratio determines the other dimension.
 
 | Style | What the PNG shows |
 | --- | --- |
@@ -85,7 +85,7 @@ Open **Adjust → Render settings** in any scene. Desert House and GLB files def
 
 The local app saves every render in a numbered subfolder for the model. For example, rendering `Courtyard.blend` creates `Renders/Courtyard/001/Courtyard-001-viewport.png`. A subsequent batch might produce `Renders/Courtyard/002/Courtyard-002-Camera-01-clay.png` and `Courtyard-002-Camera-02-clay.png`. Models with the same cleaned filename share a sequence. Existing folders are left in place.
 
-**Adjust → Render settings → Save metadata** is on by default and remembered per scene. Each PNG gets a matching JSON file and an identical embedded copy under the PNG text key `PreViz Studio`. These include the source filename, camera pose, lens, field of view, framing, lighting and applicable colour and render settings. Turn this off before rendering if you don’t want to share those details with the image. The standalone browser version uses downloads for the PNG and optional JSON. Folder creation and embedding require the local service.
+**Project → Render settings → Save metadata** is on by default and remembered per scene. Each PNG gets a matching JSON file and an identical embedded copy under the PNG text key `PreViz Studio`. These include the source filename, camera pose, lens, field of view, framing, lighting and applicable colour and render settings. Turn this off before rendering if you don’t want to share those details with the image. The standalone browser version uses downloads for the PNG and optional JSON. Folder creation and embedding require the local service.
 
 Save each angle with **V**, then choose **Cameras → Render all**. Keep the tab open for preview batches and keep the server running for all batches. The cameras render in number order using their saved framing and the settings at submission. The Cameras panel shows the output path and any failures.
 

@@ -5,8 +5,13 @@ const controls = [
     '#inspector select, #inspector input:not([type=number]), #hour',
   ),
 ]
+const viewerControls = [
+  ...document.querySelectorAll('#viewerSettings select, #viewerSettings input'),
+]
 const value = (el) => (el.type === 'checkbox' ? el.checked : el.value)
-const defaults = Object.fromEntries(controls.map((el) => [el.id, value(el)]))
+const defaults = Object.fromEntries(
+  [...controls, ...viewerControls].map((el) => [el.id, value(el)]),
+)
 
 function read(key) {
   try {
@@ -22,13 +27,7 @@ function restore(el, saved) {
   } else if (Number.isFinite(Number(saved))) el.value = saved
 }
 
-export function preferences({
-  refresh,
-  resetCamera,
-  getPose,
-  restorePose,
-  warn,
-}) {
+export function preferences({ refresh, getPose, restorePose, warn }) {
   const layoutKey = 'stillframe.adjust.layout.v1'
   const layout = read(layoutKey)
   let key,
@@ -41,6 +40,28 @@ export function preferences({
       if (!warned) warn('Settings could not be saved in this browser.')
       warned = true
     }
+  }
+  const viewerKey = 'previz.viewer.v1'
+  const strip = $('#cameraSettings')
+  function showCamera(open) {
+    strip.hidden = !open
+    $('#cameraToggle').ariaExpanded = String(open)
+  }
+  showCamera(layout.cameraStrip ?? matchMedia('(min-width: 801px)').matches)
+  $('#cameraToggle').onclick = () => {
+    showCamera(strip.hidden)
+    saveLayout()
+  }
+  function saveViewer() {
+    write(
+      viewerKey,
+      Object.fromEntries(viewerControls.map((el) => [el.id, value(el)])),
+    )
+  }
+  $('#resetViewer').onclick = () => {
+    for (const el of viewerControls) restore(el, defaults[el.id])
+    saveViewer()
+    refresh()
   }
   function save() {
     clearTimeout(timer)
@@ -55,12 +76,12 @@ export function preferences({
     timer = setTimeout(save, 300)
   }
   function saveLayout() {
-    write(
-      layoutKey,
-      Object.fromEntries(
+    write(layoutKey, {
+      cameraStrip: !strip.hidden,
+      ...Object.fromEntries(
         sections.map((s) => [s.id, s.querySelector('details').open]),
       ),
-    )
+    })
   }
   window.addEventListener('pagehide', () => {
     saveLayout()
@@ -75,11 +96,9 @@ export function preferences({
       details.open = layout[section.id]
     details.ontoggle = saveLayout
     section.querySelector('.resetSection').onclick = () => {
-      if (section.id === 'cameraSettings') resetCamera()
-      else
-        for (const el of controls) {
-          if (section.contains(el)) restore(el, defaults[el.id])
-        }
+      for (const el of controls) {
+        if (section.contains(el)) restore(el, defaults[el.id])
+      }
       refresh()
       save()
     }
@@ -92,19 +111,22 @@ export function preferences({
       restore(el, defaults[el.id])
       if (fields && Object.hasOwn(fields, el.id)) restore(el, fields[el.id])
     }
+    // Migrate the restored scene’s overlays when no shared preferences exist yet.
+    const viewer = read(viewerKey)
+    for (const el of viewerControls)
+      restore(el, viewer[el.id] ?? fields?.[el.id] ?? defaults[el.id])
     restorePose(pose)
     refresh()
   }
-  return { load, save, schedule }
+  return { load, save, schedule, saveViewer }
 }
 
-export function summaries(lens, aspect, style, resolution) {
+export function summaries(style, resolution) {
   const text = (id, label) => {
     const el = $('#' + id + ' summary small')
     if (el.textContent !== label) el.textContent = label
   }
   text('renderOptions', style + ' · ' + resolution)
-  text('cameraSettings', lens + ' mm · ' + aspect)
   text(
     'lightSettings',
     $('#lightingMode').value === 'original'
@@ -112,14 +134,4 @@ export function summaries(lens, aspect, style, resolution) {
       : $('output').value,
   )
   text('look', 'AgX · ' + $('#exposure').value + ' EV')
-  text(
-    'composition',
-    $('#guide').value !== 'off'
-      ? $('#guide').selectedOptions[0].text
-      : $('#mask').value !== '0'
-        ? $('#mask').selectedOptions[0].text
-        : $('#safe').checked
-          ? 'Safe areas'
-          : 'No guides',
-  )
 }

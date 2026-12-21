@@ -235,7 +235,7 @@ b:last-child {
   stroke: #ffffffa6;
 }
 footer {
-  height: 146px;
+  height: 118px;
   border-top: 1px solid #323335;
   gap: 3vw;
 }
@@ -252,7 +252,7 @@ label {
   letter-spacing: 1.35px;
   font-weight: 600;
 }
-.settings label {
+.settings > div > label {
   margin-bottom: 14px;
 }
 .settings button {
@@ -265,7 +265,8 @@ label {
 .settings button:hover {
   background: #343538;
 }
-.settings button[aria-pressed='true'] {
+.settings button[aria-pressed='true'],
+.settings button[aria-expanded='true'] {
   color: var(--orange);
   border-color: currentColor;
 }
@@ -278,9 +279,7 @@ label {
   user-select: none;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  width: 148px;
-  padding: 0 14px;
-  font-size: 15px;
+  width: 100%;
 }
 .time {
   flex: 1;
@@ -431,8 +430,7 @@ kbd {
     font-size: 0;
     gap: 0;
   }
-  .divider,
-  .settings .lucide-aperture {
+  .divider {
     display: none;
   }
   button,
@@ -441,11 +439,6 @@ kbd {
     gap: 5px;
     font-size: 12px;
   }
-  #lens {
-    width: 106px;
-    padding: 0 6px;
-    font-size: 13px;
-  }
   .settings {
     gap: 2vw;
   }
@@ -453,7 +446,7 @@ kbd {
     width: 10vw;
     height: 38px;
   }
-  .settings label {
+  .settings > div > label {
     margin-bottom: 8px;
     font-size: 10px;
   }
@@ -470,7 +463,7 @@ kbd {
   .time {
     margin: 0;
   }
-  .settings label,
+  .settings > div > label,
   #marks {
     display: none;
   }
@@ -689,16 +682,16 @@ button:disabled {
   background: #18191c;
   border-left: 1px solid #303135;
 }
-#inspector h2 {
+:is(#inspector, #viewerSettings) h2 {
   margin: 0;
   font-size: 16px;
   letter-spacing: -0.3px;
 }
-#inspector small {
+:is(#inspector, #viewerSettings) small {
   font-size: 11px;
   color: #999da6;
 }
-#inspector label {
+:is(#inspector, #viewerSettings) label {
   font-size: 12px;
   letter-spacing: 0;
   text-transform: none;
@@ -709,16 +702,8 @@ button:disabled {
   color: var(--orange);
   font-variant-numeric: tabular-nums;
 }
-.coords {
-  display: flex;
-  gap: 7px;
-}
-.coords label {
-  flex: 1;
-  min-width: 0;
-}
-#inspector select,
-#inspector input[type='number'] {
+:is(#inspector, #viewerSettings) select,
+#cameraSettings :is(input, select, button) {
   font: inherit;
   color: white;
   background: #232427;
@@ -727,16 +712,10 @@ button:disabled {
   padding: 7px;
   outline-color: var(--orange);
 }
-#inspector input[type='number'] {
-  display: block;
-  margin-top: 5px;
-  width: 100%;
-  font-variant-numeric: tabular-nums;
-}
-#inspector select {
+:is(#inspector, #viewerSettings) select {
   width: 146px;
 }
-#inspector input {
+:is(#inspector, #viewerSettings) input {
   accent-color: var(--orange);
   margin: 0;
 }
@@ -746,7 +725,7 @@ button:disabled {
   cursor: pointer;
   margin-top: -5px;
 }
-#inspector input[type='checkbox'] {
+:is(#inspector, #viewerSettings) input[type='checkbox'] {
   width: 16px;
   height: 16px;
   cursor: pointer;
@@ -891,7 +870,7 @@ button:disabled {
 #inspector .section {
   padding-bottom: 18px;
 }
-#inspector small {
+:is(#inspector, #viewerSettings) small {
   line-height: 1.45;
 }
 .recentHeading {
@@ -949,4 +928,179 @@ button:disabled {
 #locateFile {
   background: var(--orange);
   color: #17120e;
+}
+
+.stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+#cameraSettings:not([hidden]) {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  padding: 12px 2%;
+  background: #191a1d;
+  border-top: 1px solid #303135;
+}
+.poseFields,
+.framingFields {
+  display: grid;
+  align-items: end;
+  gap: 10px;
+}
+.poseFields {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  flex: 0 1 520px;
+}
+.framingFields {
+  grid-template-columns: 128px 102px 34px;
+  border-left: 1px solid #34353a;
+  padding-left: 20px;
+}
+#cameraSettings label {
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+#cameraSettings :is(input, select, button) {
+  height: 34px;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  margin-top: 6px;
+}
+#cameraSettings :is(select, input) {
+  display: block;
+  width: 100%;
+}
+#cameraSettings input {
+  appearance: textfield;
+  cursor: ew-resize;
+  touch-action: none;
+}
+#cameraSettings input::-webkit-inner-spin-button,
+#cameraSettings input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+#cameraSettings button:hover {
+  background: #343538;
+}
+#cameraSettings #reset {
+  color: #bfc1c8;
+  justify-content: center;
+}
+@container (max-width: 730px) {
+  #cameraSettings:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+    padding: 10px;
+  }
+  .framingFields {
+    padding: 0;
+    border: 0;
+    grid-template-columns: minmax(124px, 1fr) minmax(95px, 1fr) 34px;
+  }
+  .poseFields {
+    gap: 5px;
+  }
+  #cameraSettings input {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+}
+#cameraToggle {
+  width: 110px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.gridGroup {
+  display: flex;
+  position: relative;
+}
+#grid {
+  border-radius: 8px 0 0 8px;
+}
+#viewerToggle {
+  border-radius: 0 8px 8px 0;
+  padding: 0;
+  width: 30px;
+  margin-left: -1px;
+}
+#viewerToggle svg {
+  width: 15px;
+}
+#viewerToggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+#viewerSettings:not([hidden]) {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(100% + 10px);
+  left: -8px;
+  width: min(294px, 94vw);
+  padding: 12px 16px 16px;
+  background: #202124;
+  border: 1px solid #3a3b40;
+  border-radius: 12px;
+  box-shadow: 0 10px 35px #0006;
+  display: grid;
+  gap: 14px;
+  max-height: calc(100dvh - 120px);
+  overflow: auto;
+}
+#viewerSettings label {
+  margin: 0;
+}
+#viewerSettings h2 {
+  font-size: 14px;
+}
+#resetViewer {
+  width: 30px;
+  height: 30px;
+  color: #bfc1c8;
+}
+@media (max-width: 950px) {
+  #viewerSettings:not([hidden]) {
+    left: -100px;
+    max-height: calc(100dvh - 190px);
+  }
+  footer {
+    padding-block: 12px;
+  }
+}
+@media (max-height: 540px) {
+  footer {
+    padding-block: 0;
+  }
+  #viewerSettings:not([hidden]) {
+    max-height: calc(100dvh - 82px);
+  }
+  #cameraSettings:not([hidden]) {
+    padding-block: 6px;
+  }
+}
+
+@media (max-width: 560px) {
+  .group {
+    position: relative;
+  }
+  .gridGroup {
+    position: static;
+  }
+  #viewerSettings:not([hidden]) {
+    left: auto;
+    right: max(-5vw, -20px);
+    width: min(294px, 86vw);
+  }
+}
+@media (max-width: 560px) and (max-height: 540px) {
+  #viewerSettings:not([hidden]) {
+    left: -110px;
+    right: auto;
+  }
 }

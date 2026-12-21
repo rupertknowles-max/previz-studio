@@ -47,6 +47,32 @@ export function cameraControls(camera, getSet, redraw) {
         )
       redraw()
     }
+    // A short click still focuses the field for direct entry.
+    let drag
+    el.onpointerdown = (event) => {
+      if (!event.isPrimary || event.button !== 0) return
+      el.setPointerCapture(event.pointerId)
+      drag = { id: event.pointerId, x: event.clientX, value: read()[i] }
+    }
+    el.onpointermove = (event) => {
+      if (event.pointerId !== drag?.id) return
+      const dx = event.clientX - drag.x
+      if (!drag.active && Math.abs(dx) < 4) return
+      drag.active = true
+      const next = drag.value + (dx * Number(el.step)) / 5
+      el.value = String(
+        +MathUtils.clamp(
+          next,
+          el.min ? +el.min : -Infinity,
+          el.max ? +el.max : Infinity,
+        ).toFixed(3),
+      )
+      el.oninput()
+    }
+    el.onlostpointercapture = () => {
+      if (drag?.active) el.blur()
+      drag = null
+    }
     el.onblur = sync
     el.onkeydown = (e) => {
       if (e.key === 'Enter') el.blur()
