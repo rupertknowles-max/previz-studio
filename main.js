@@ -777,6 +777,11 @@ async function loadSet(file, handle, previous, restoring = false) {
   }
 }
 $('#reset').onclick = reset
+document.addEventListener('fullscreenchange', () => {
+  const active = !!document.fullscreenElement
+  $('#expand').ariaPressed = String(active)
+  $('#expand').title = active ? 'Exit fullscreen (F)' : 'Enter fullscreen (F)'
+})
 $('#expand').onclick = async () => {
   try {
     if (document.fullscreenElement) await document.exitFullscreen()
