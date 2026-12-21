@@ -1,0 +1,116 @@
+# PreViz Studio
+
+Compose stills in a Three.js viewport and render the original Blender set with Cycles. This is a local single-user prototype for trusted, static sets. It requires WebGL 2, Python 3.10+ and Blender with Cycles and the glTF exporter. Tested with Blender 4.3.2 and Python 3.12 on Linux.
+
+## Mac quick start
+
+Install Blender in Applications and Python 3.10 or later. Unzip the release and double-click **Start PreViz Studio.command**. On first launch it installs the Python packages into a private .venv folder using the internet. Keep Terminal open and use the browser tab it launches at http://127.0.0.1:8000. If the tab does not appear, open that address manually. Press Control-C in Terminal to stop.
+
+If the launcher is unavailable, follow the manual procedure below using `python3` to create the virtual environment. The standalone HTML and chat preview cannot run Blender. If you see a connection error, check that the launcher is running, then reopen the local app and test **Courtyard · Blender**.
+
+## Try the Blender workflow
+
+The release ZIP includes the built web app. From a source checkout, first run `npm ci` and `npm run build` with Node.js 22.12+. From the project folder run the following.
+
+```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python server.py
+```
+
+On Windows use `.venv\Scripts\activate` to activate the virtual environment. If Blender is outside your PATH, set the environment variable `BLENDER` to its executable before starting. On macOS the typical path is `/Applications/Blender.app/Contents/MacOS/Blender`.
+
+1. Open [PreViz Studio](http://127.0.0.1:8000) on the machine running the server.
+2. Click **Desert House → Courtyard · Blender**. The sample opens at 14:00 with a 35 mm lens.
+3. Adjust the camera, save with V and recall a thumbnail. Click **Render 1080p** to download a viewport PNG. For a Blender render, open **Adjust**, choose **Cycles** and click **Render 1080p**.
+4. When the Cycles result appears, choose **Download PNG** before closing the viewer.
+
+To use your own scene, choose **File → External Data → Pack Resources** in Blender, save a copy, then choose **Open .blend…** in the scene menu. The server accepts a single file up to 512 MiB. Assets referenced by relative paths and linked libraries may be missing. Use matching viewport and render visibility and apply or realize instances as needed. An active perspective camera provides a starting pose. Lens and framing come from the app.
+
+Only load files you trust. The server binds to loopback and disables Blender script auto-execution. Blender still runs with your local permissions. Do not expose this service to the internet. The server stages copies, previews, logs and single-shot results in a temporary directory until clean shutdown. Camera lists stay in browser storage, keyed by the Blender file contents. Reopen an unchanged file to recover its cameras.
+
+## Resume your last session
+
+Start PreViz Studio in the same browser profile at the same address. It automatically reopens the last scene, including Desert House and Courtyard. The active camera, lens, aspect ratio, lighting, render controls, guides and open sidebar return without saving a named camera. Blender scenes still need the local service. On the first start after upgrading, PreViz Studio uses the most recent imported file if there is no saved active scene yet.
+
+Automatic reopening uses the last imported version. When using file handles, PreViz Studio keeps a local snapshot of each recent import if browser storage allows. Pick the original from Recent files to load changes from disk. If the browser needs permission and no snapshot is available, select the file again. Removing the active file from Recent files switches the next startup to Desert House.
+
+## Recent files and storage
+
+The model menu remembers the ten most recently opened .blend and .glb files, starting with the first successful import after this update. Select a name to reopen it. The × removes that entry and its cached copy, if any. The original file and saved cameras are untouched.
+
+When the browser provides a file handle, PreViz Studio requests read access to the original when you reopen it. If access fails, PreViz Studio opens the saved copy and tells you. When there is no usable copy, choose the original in **Reconnect recent file** to repair the entry. Entries labelled **Copy** use a local snapshot from the last import. Choose the source file again to pick up edits. Copies can use as much browser storage as the original files. If storage fills up, a scene can still open without joining the recent list.
+
+The browser stores recent entries in IndexedDB and preferences as JSON in localStorage. Use the same browser profile and address each time. Clearing site data removes preferences, recent files and saved cameras. No separate JSON document is needed. Files on disk in Renders are unaffected.
+
+## Try a shot
+
+1. Drag to look, right-drag to pan, and scroll to dolly. WASD moves the camera, Q and E change height, and Shift increases movement speed. On touchscreens, use two fingers to pan and pinch to dolly.
+2. Select a focal length and aspect ratio. The lens model uses a fixed 36 mm horizontal sensor width. Aspect changes crop or extend the vertical field of view.
+3. Drag the time control or click a sun or moon marker. Sunrise is at 06:00 and sunset at 18:00. Lighting is artistic and does not simulate a geographic location.
+4. Press G for thirds, R to restore the camera position, or F for browser fullscreen.
+5. Press **P** or click **Render** to render the current view using the settings selected in **Adjust**.
+6. For a Blender set, choose 4K in **Adjust**. Click **Render 4K**. The PNG excludes the viewfinder and uses 3840 pixels on the long edge. At 16:9 this gives 3840 × 2160, at 2.39:1 it gives 3840 × 1607, and at 9:16 it gives 2160 × 3840.
+
+## Adjust the shot
+
+Open **Adjust** (sliders icon) or press **I**. Select a heading to expand or collapse it. Multiple sections can stay open. The reset icon restores just that section. PreViz Studio remembers the layout across scenes and saves the current camera, framing, time, render settings, colour and composition separately for each scene. A changed Blender file has a new scene identity.
+
+- **Camera position** uses Blender axes and original scene units. X and Y move across the set. Z is camera height relative to the scene origin, independent of the floor under the camera. Enter yaw and pitch in degrees. Values follow camera movement and are included in saved views.
+- **Lighting** rotates the sun up to 180° either way from its time-of-day direction. Cloud cover changes sky appearance, direct sunlight and ambient fill. Light intensity scales the sun and sky together from 0% to 200%. Set lights and emissive materials stay independent. Reset restores the default lighting mode, time and sliders. Lighting remains independent of saved cameras.
+- **Composition** includes an optional **Camera position** readout along the bottom of the viewport. It shows X, Y, Z, yaw and pitch in the same units as the camera controls. The guide menu offers thirds, golden ratio, center lines or diagonals. G toggles the selected guide. Safe areas mark 5% and 10% insets. The viewfinder switch controls the center mark and corners. A frame mask previews another crop without changing the export. Use **Aspect ratio** to change the saved image dimensions. Thumbnails and renders omit overlays.
+
+Cycles uses a procedural cloud texture and softens sunlight with increasing cloud cover. Its cloud pattern and shadows differ from the real-time preview. GLB imports retain a neutral backdrop and receive the lighting adjustments.
+
+## Save and revisit camera positions
+
+Use ← and → to turn in place and ↑ and ↓ to tilt. Tap for half a degree or hold for continuous rotation. Either Shift key triples all camera movement, including arrow taps (1.5°), held turns, drag-to-look, right-drag panning and scrolling. With the time slider focused, the arrows adjust time instead. Click the viewport to resume camera control.
+
+Press V to save the current view. Press C or select **Cameras** to open or close the sidebar. Select a thumbnail to restore the camera position, orientation, focal length and aspect ratio. The current time of day stays in place. The trash button deletes the saved view.
+
+Cameras and thumbnails are stored locally in this browser per scene. To retrieve cameras for an imported GLB, reopen the same file with its original filename, size and modification date. Clearing site data removes saved views.
+
+## Composition guides and batch renders
+
+Open **Adjust → Render settings** in any scene. Desert House and GLB files default to 4K. Blender files default to 1080p and enable Cycles, scene lighting and batch output. Choose 720p, 1080p, 2K or 4K for 1280, 1920, 2048 or 3840 pixels on the long edge. The camera's aspect ratio determines the other dimension.
+
+| Style | What the PNG shows |
+| --- | --- |
+| Viewport | The lit browser preview, including representative colours for procedural materials |
+| Clay | Neutral surfaces for checking shapes, framing and lighting |
+| Flat colour | Unlit base colours and image maps |
+| Depth | Linear camera depth, white near the camera and black at the selected distance in Blender units. Keep the limit consistent across takes. |
+| Cycles | Blender rendering of the source scene. Draft uses 2 samples, Standard 16 and High 64. |
+
+Fast styles download a PNG directly. **Cycles** opens a result viewer for a single shot. Batches save one PNG per camera in the selected style.
+
+Save each angle with **V**, then choose **Cameras → Render all**. Keep the tab open for preview batches and keep the server running for all batches. The cameras render in number order using their saved framing and the settings at submission. Each run creates a timestamped folder under `Renders/`. Preview PNGs go in `Camera-01/viewport.png`, `Camera-01/clay.png`, etc. Cycles uses `Camera-01.png`, `Camera-02.png` and so on. The Cameras panel shows the output path and any failures.
+
+### Preview lighting and colour
+
+When a Blender file has visible lamps, the preview defaults to **Blender scene** with −1 EV preview exposure. Area lights use rectangles and a small ambient fill approximates bounced light. Scene light shadows, reflections, the world and procedural surface detail can differ from Blender. **PreViz Studio** lighting enables the time slider and sun controls. AgX, exposure, contrast and screen-space ambient occlusion affect lit previews only.
+
+Cycles keeps the source lights and colour management. **Blender scene** also keeps the original world. **PreViz Studio** replaces the world and adds a sun. Reopen the original file after updating to regenerate the preview. The exporter only changes its temporary copy.
+
+## Standalone browser mode
+
+Open the bundled `dist/index.html`, or run `npm run dev` for frontend development. Desert House and GLB files use browser PNG capture. Start the Python service above for Blender features.
+
+Export a self-contained, uncompressed glTF Binary (.glb) from Blender, or run the included script from the project root with a trusted file. Choose a fresh output path.
+
+```sh
+blender --background --disable-autoexec set.blend --python-exit-code 1 --python scripts/export_glb.py -- set.glb
+```
+
+In PreViz Studio, click **Desert House → Open GLB…** and select the export. Files stay in the browser. The script exports visible geometry and compatible materials without animation, lights or cameras. Bake procedural materials to textures first. The viewer centers the imported set, scales its largest dimension to 12 units and uses a neutral background with adjustable lighting. If you export lights separately into your GLB, those lights can also affect the result.
+
+## How rendering works
+
+The service queues one Blender process at a time. The GLB omits animations, lights and cameras. Starting pose and lights are transferred separately. The browser centers and uniformly scales the GLB for navigation. At render time it reverses that transform, then Blender converts the Y-up pose to Z-up. Run `npm test` after installing Node dependencies to compare Three.js and Blender projections for four aspect ratios.
+
+Cycles reopens the stored original for each shot and changes settings only in memory. It uses a perspective camera with a 36 mm horizontal sensor and the selected lighting. Original scene lights, geometry, materials and color management remain in the render. Camera effects, compositor and sequencer are bypassed. Reflections, shading, procedural textures and scene lights can look different from the GLB preview.
+
+CPU Cycles has an hour timeout per Blender invocation. API clients that omit quality use the SAMPLES environment variable, defaulting to 16. The Linux x86-64 requirements include a separate Open Image Denoise pass. Other hosts get the raw Cycles PNG unless the optional Python oidn package is available. The service processes trusted local jobs only and has no shared accounts, permanent render history or remote GPU queue.
+
+To rebuild the example scene, run `blender -b --python-exit-code 1 -P scripts/courtyard.py -- samples/Courtyard.blend`.

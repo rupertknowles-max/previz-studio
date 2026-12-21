@@ -1,0 +1,1092 @@
+import './style.css'
+import { preferences, summaries } from './preferences.js'
+import {
+  resumeFile,
+  recentFiles,
+  rememberFile,
+  forgetFile,
+  pickScene,
+  reopen,
+} from './recent.js'
+import {
+  cameraControls,
+  environment,
+  overlays,
+  setupSettings,
+} from './settings.js'
+import { createPreview, setupSet } from './preview.js'
+import { request, job, previewBuffer, showConnectionHelp } from './bridge.js'
+import * as T from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import {
+  createIcons,
+  createElement,
+  Bookmark,
+  Plus,
+  Trash2,
+  Box,
+  ChevronDown,
+  Camera,
+  Keyboard,
+  Aperture,
+  Proportions,
+  SlidersHorizontal,
+  Grid3x3,
+  RotateCcw,
+  Maximize,
+  X,
+  Sunrise,
+  Sunset,
+  Moon,
+  Sun,
+} from 'lucide'
+import { lighting } from './sky.js'
+import { buildSet } from './house.js'
+const $ = (s) => document.querySelector(s)
+const canvas = $('canvas'),
+  frame = $('#frame'),
+  hour = $('#hour'),
+  menu = $('#menu')
+for (const [i, icon] of [
+  'moon',
+  'sunrise',
+  'sun',
+  'sunset',
+  'moon',
+].entries()) {
+  const button = document.createElement('button')
+  button.style.left = i * 25 + '%'
+  button.innerHTML = `<i data-lucide="${icon}"></i><span>${String(6 * i).padStart(2, '0')}:00</span>`
+  button.title = ['Midnight', 'Sunrise', 'Noon', 'Sunset', 'Midnight'][i]
+  button.onclick = () => {
+    hour.value = i * 360
+    updateTime()
+  }
+  $('#marks').append(button)
+}
+createIcons({
+  icons: {
+    Bookmark,
+    Plus,
+    Box,
+    ChevronDown,
+    Camera,
+    Keyboard,
+    Aperture,
+    Proportions,
+    SlidersHorizontal,
+    Grid3x3,
+    RotateCcw,
+    Maximize,
+    X,
+    Sunrise,
+    Sunset,
+    Moon,
+    Sun,
+  },
+})
+const renderer = new T.WebGLRenderer({ canvas, antialias: true })
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = T.PCFSoftShadowMap
+const scene = new T.Scene(),
+  camera = new T.PerspectiveCamera(45, 2.39, 0.035, 850)
+camera.rotation.order = 'YXZ'
+const light = lighting(scene),
+  house = buildSet()
+scene.add(house)
+let ratio = 2.39,
+  lens = 35,
+  dirty = true,
+  custom,
+  lightingState,
+  subject = house,
+  speed = 4
+const inspector = $('#inspector')
+const preview = createPreview(renderer, scene)
+const enableAllPreviews = false
+function options() {
+  const style = $('#style').value
+  return {
+    style,
+    resolution: +$('#resolution').value,
+    samples: +$('#quality').value,
+    original: $('#lightingMode').value === 'original',
+    exposure: +$('#exposure').value,
+    contrast: +$('#contrast').value / 100,
+    ao: $('#ao').checked,
+    range: +$('#depthRange').value,
+    all:
+      enableAllPreviews &&
+      !!subject.sourceId &&
+      style !== 'cycles' &&
+      $('#allGuides').checked,
+  }
+}
+function styleName() {
+  return $('#style').selectedOptions[0].text
+}
+function resolutionName() {
+  return $('#resolution').selectedOptions[0].text.split(' ')[0]
+}
+function updateOptions() {
+  const blender = !!subject.sourceId
+  $('#style option[value=cycles]').disabled = !blender
+  $('#lightingMode option[value=original]').disabled = !blender
+  $('#blendHelp').hidden = blender
+  if (!blender && $('#style').value === 'cycles') $('#style').value = 'viewport'
+  const { style, original, exposure, contrast, range, all } = options()
+  const cycles = style === 'cycles'
+  $('#render span').textContent = 'Render ' + resolutionName()
+  $('#render').title = styleName() + ' · ' + resolutionName() + ' (P)'
+  $('#batchSettings').textContent =
+    (all ? 'All four previews' : styleName()) +
+    ' · ' +
+    resolutionName() +
+    ' · Edit'
+  $('#qualityRow').hidden = !cycles
+  $('#guidesRow').hidden = !enableAllPreviews || !blender || cycles
+  $('#depthControls').hidden = style !== 'depth' && !all
+  $('#look').hidden = !all && ['depth', 'flat'].includes(style)
+  const sceneLights = !!subject.sourceId && original
+  $('#sunSettings').hidden = sceneLights
+  $('#sceneHelp').hidden = !sceneLights
+  $('#lightingMode').closest('label').hidden = !blender
+  $('.time').hidden = sceneLights
+  $('#sceneLightNote').hidden = !sceneLights
+  $('#modeHelp').textContent = cycles
+    ? 'Cycles renders in Blender. Preview adjustments only affect the live view.'
+    : style === 'depth'
+      ? 'Near objects are white. The depth limit and beyond are black.'
+      : style === 'flat'
+        ? 'Unlit surface colours and image textures.'
+        : original
+          ? 'Scene lights are approximated in the preview.'
+          : 'Fast PNG capture from the live view.'
+  $('label[for=exposure] span').textContent = exposure.toFixed(1) + ' EV'
+  $('label[for=contrast] span').textContent = Math.round(contrast * 100) + '%'
+  $('label[for=depthRange] span').textContent = range
+  updateBatch()
+  dirty = true
+}
+$('#sceneLightNote').onclick = () => {
+  $('#lightingMode').value = 'studio'
+  updateOptions()
+}
+for (const id of ['#renderOptions', '#look', '#lightingMode'])
+  $(id).oninput = updateOptions
+$('#batchSettings').onclick = () => {
+  toggleSettings(true)
+  $('#renderOptions details').open = true
+  $('#style').focus()
+}
+function draw() {
+  preview.draw(subject, camera, options())
+}
+
+const syncCamera = cameraControls(
+  camera,
+  () => subject,
+  () => {
+    dirty = true
+  },
+)
+setupSettings(updateTime, () => {
+  overlays(ratio)
+  dirty = true
+})
+function resize() {
+  overlays(ratio)
+  const { clientWidth: w, clientHeight: h } = $('main')
+  const width = Math.min(w, h * ratio),
+    height = width / ratio
+  frame.style.width = width + 'px'
+  frame.style.height = height + 'px'
+  const scale = Math.min(devicePixelRatio, 2, 2560 / Math.max(width, height))
+  renderer.setSize(width * scale, height * scale, false)
+  camera.aspect = ratio
+  camera.fov = (2 * Math.atan(18 / (lens * ratio)) * 180) / Math.PI
+  camera.updateProjectionMatrix()
+  dirty = true
+}
+new ResizeObserver(resize).observe($('main'))
+function updateTime() {
+  const t = +hour.value
+  $('output').value = [Math.floor(t / 60), t % 60]
+    .map((x) => String(x).padStart(2, '0'))
+    .join(':')
+  lightingState = light(t / 60, environment())
+  dirty = true
+}
+hour.oninput = updateTime
+function reset() {
+  speed = 4
+  if (subject.shot?.position) {
+    camera.position
+      .fromArray(subject.shot.position)
+      .applyMatrix4(subject.matrix)
+    camera.quaternion.fromArray(subject.shot.rotation)
+  } else if (subject === house) {
+    camera.position.set(13, 3, 26)
+    camera.lookAt(-2, 2.15, 0)
+  } else {
+    const bounds = new T.Box3().setFromObject(subject),
+      center = bounds.getCenter(new T.Vector3())
+    const dist =
+      (bounds.getSize(new T.Vector3()).length() * 0.56) /
+      Math.sin(Math.min((camera.fov * Math.PI) / 360, Math.atan(18 / lens)))
+    camera.position
+      .copy(center)
+      .addScaledVector(new T.Vector3(0.4, 0.23, 1).normalize(), dist)
+    camera.lookAt(center)
+  }
+  dirty = true
+}
+resize()
+reset()
+updateTime()
+let timer
+function notify(message) {
+  clearTimeout(timer)
+  $('#toast').hidden = false
+  $('#toast').textContent = message
+  timer = setTimeout(() => ($('#toast').hidden = true), 3500)
+}
+function popup(id, items, current, select) {
+  const trigger = $(id)
+  trigger.onclick = () => {
+    if (!menu.hidden && menu.anchor === trigger) {
+      menu.hidden = true
+      return
+    }
+    menu.replaceChildren()
+    menu.anchor = trigger
+    for (const item of items) {
+      const b = document.createElement('button')
+      b.textContent = item
+      if (item === current()) b.className = 'selected'
+      b.onclick = () => {
+        menu.hidden = true
+        select(item)
+      }
+      menu.append(b)
+    }
+    if (id === '#scene') appendRecent()
+    const rect = trigger.getBoundingClientRect()
+    menu.hidden = false
+    menu.style.left =
+      Math.min(rect.left, innerWidth - menu.offsetWidth - 6) + 'px'
+    menu.style.top =
+      (rect.top < innerHeight / 2
+        ? rect.bottom + 8
+        : rect.top - menu.offsetHeight - 8) + 'px'
+  }
+}
+document.addEventListener('pointerdown', (e) => {
+  if (!menu.contains(e.target) && !menu.anchor?.contains(e.target))
+    menu.hidden = true
+})
+const aspectLabel = () => $('#ratio span').textContent
+function aspectRatio(aspect) {
+  const [a, b] = aspect.split(':')
+  return a / b
+}
+function setFraming(mm, aspect) {
+  lens = mm
+  ratio = aspectRatio(aspect)
+  $('#lens span').textContent = lens + ' mm'
+  $('#ratio span').textContent = aspect
+  resize()
+}
+popup(
+  '#lens',
+  [14, 18, 24, 28, 35, 50, 65, 85, 100, 135].map((n) => n + ' mm'),
+  () => lens + ' mm',
+  (s) => setFraming(parseInt(s), aspectLabel()),
+)
+popup(
+  '#ratio',
+  ['2.39:1', '2:1', '1.85:1', '16:9', '3:2', '4:3', '1:1', '9:16'],
+  aspectLabel,
+  (s) => setFraming(lens, s),
+)
+
+const sidebar = $('#shots'),
+  list = $('#list')
+const libraries = new Map()
+let library, storageKey
+function openLibrary(id) {
+  storageKey = 'stillframe.cameras.v1:' + id
+  if (!libraries.has(storageKey)) {
+    let data
+    try {
+      data = JSON.parse(localStorage.getItem(storageKey))
+    } catch {}
+    libraries.set(storageKey, data ?? { next: 1, views: [] })
+  }
+  library = libraries.get(storageKey)
+  showViews()
+}
+function persist() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(library))
+  } catch {
+    notify(
+      'Browser storage unavailable or full. Changes will only last in this tab.',
+    )
+  }
+  showViews()
+}
+const panelKey = 'stillframe.panel.v1'
+function rememberPanel() {
+  try {
+    localStorage.setItem(
+      panelKey,
+      !inspector.hidden ? 'adjust' : !sidebar.hidden ? 'cameras' : 'closed',
+    )
+  } catch {}
+}
+function toggleSettings(open) {
+  menu.hidden = true
+  if (open) {
+    toggleSidebar(false)
+    syncCamera()
+  }
+  inspector.hidden = !open
+  if (open) inspector.scrollTop = 0
+  $('#adjust').ariaExpanded = String(open)
+  rememberPanel()
+}
+$('#adjust').onclick = () => toggleSettings(inspector.hidden)
+$('#hideSettings').onclick = () => toggleSettings(false)
+function toggleSidebar(open) {
+  if (open) toggleSettings(false)
+  menu.hidden = true
+  sidebar.hidden = !open
+  if (open) markCurrent()
+  $('#cameras').ariaExpanded = String(open)
+  rememberPanel()
+}
+$('#cameras').onclick = () => toggleSidebar(sidebar.hidden)
+$('#dismiss').onclick = () => toggleSidebar(false)
+function thumbnail() {
+  const thumb = document.createElement('canvas')
+  thumb.width = 192
+  thumb.height = 120
+  const w = Math.min(192, 120 * ratio),
+    h = w / ratio
+  // Read WebGL immediately, before the browser clears its drawing buffer.
+  draw()
+  thumb.getContext('2d').drawImage(canvas, (192 - w) / 2, (120 - h) / 2, w, h)
+  return thumb.toDataURL('image/jpeg', 0.8)
+}
+$('#save').onclick = () => {
+  const view = {
+    number: library.next++,
+    position: camera.position.toArray(),
+    rotation: camera.rotation.toArray(),
+    lens,
+    aspect: aspectLabel(),
+    image: thumbnail(),
+  }
+  library.views.unshift(view)
+  persist()
+  list.scrollTop = 0
+  toggleSidebar(true)
+}
+function markCurrent() {
+  const pos = camera.position.toArray(),
+    rot = camera.rotation.toArray(),
+    aspect = aspectLabel()
+  for (const [i, v] of library.views.entries()) {
+    const match =
+      v.lens === lens &&
+      v.aspect === aspect &&
+      pos.every((x, k) => v.position[k] === x) &&
+      rot.every((x, k) => v.rotation[k] === x)
+    const button = list.children[i].firstElementChild
+    if (button.ariaCurrent !== String(match)) button.ariaCurrent = String(match)
+  }
+}
+function updateBatch() {
+  const count = library.views.length
+  $('#batch').disabled = !count || $('#render').disabled
+  $('#batch').textContent =
+    'Render all · ' + resolutionName() + ' (' + count + ')'
+}
+function showViews() {
+  updateBatch()
+  list.replaceChildren()
+  $('#empty').hidden = library.views.length > 0
+  for (const view of library.views) {
+    const row = $('#shot').content.firstElementChild.cloneNode(true)
+    const name = 'Camera ' + String(view.number).padStart(2, '0')
+    row.querySelector('img').src = view.image
+    const meta = document.createElement('small')
+    meta.textContent = view.lens + ' mm · ' + view.aspect
+    row.querySelector('span').append(name, meta)
+    row.querySelector('.recall').onclick = () => {
+      camera.position.fromArray(view.position)
+      camera.rotation.fromArray(view.rotation)
+      setFraming(view.lens, view.aspect)
+      if (matchMedia('(max-width:800px)').matches) toggleSidebar(false)
+    }
+    const remove = row.querySelector('.remove')
+    remove.replaceChildren(createElement(Trash2))
+    remove.ariaLabel = remove.title = 'Delete ' + name
+    remove.onclick = () => {
+      library.views.splice(library.views.indexOf(view), 1)
+      persist()
+    }
+    list.append(row)
+  }
+  markCurrent()
+}
+const prefs = preferences({
+  refresh() {
+    updateTime()
+    updateOptions()
+    overlays(ratio)
+  },
+  resetCamera: reset,
+  getPose: () => ({
+    position: camera.position.toArray(),
+    rotation: camera.quaternion.toArray(),
+    lens,
+    aspect: aspectLabel(),
+  }),
+  restorePose(pose) {
+    const valid = (a, length) =>
+      Array.isArray(a) && a.length === length && a.every(Number.isFinite)
+    if (
+      valid(pose?.position, 3) &&
+      valid(pose?.rotation, 4) &&
+      Number.isFinite(pose.lens) &&
+      pose.lens >= 1 &&
+      pose.lens <= 500 &&
+      typeof pose.aspect === 'string' &&
+      aspectRatio(pose.aspect) >= 0.5 &&
+      aspectRatio(pose.aspect) <= 3
+    ) {
+      camera.position.fromArray(pose.position)
+      camera.quaternion.fromArray(pose.rotation)
+      setFraming(pose.lens, pose.aspect)
+    } else {
+      setFraming(35, '2.39:1')
+      reset()
+    }
+  },
+  warn: notify,
+})
+function sceneDefaults(id, demo = false) {
+  const lights = !!subject.shot?.lights?.length
+  prefs.load(id, {
+    resolution: subject.sourceId ? '1920' : '3840',
+    depthRange: subject === house ? '60' : '12',
+    lightingMode: lights ? 'original' : 'studio',
+    exposure: lights ? '-1' : '0',
+    hour: demo ? '840' : '1050',
+  })
+  inspector.scrollTop = 0
+}
+openLibrary('house')
+sceneDefaults('house')
+function switchSet(obj, name, id = 'house', demo = false) {
+  prefs.save()
+  openLibrary(id)
+  const sky = scene.getObjectByName('Desert sky')
+  sky.visible = obj === house || !!obj.sourceId
+  sky.material.uniforms.desert.value = obj === house
+  scene.background = sky.visible ? null : new T.Color(0x282a30)
+  scene.remove(subject)
+  scene.add(obj)
+  subject = obj
+  $('#batchPanel').hidden = !obj.sourceId
+  preview.clear()
+  $('#batchInfo').textContent = 'Saves PNGs to the project’s Renders folder.'
+  sceneDefaults(id, demo)
+  $('#name').textContent = name
+}
+function progress(text) {
+  $('#progress').hidden = !text
+  $('#progress').textContent = text || ''
+}
+let recent = []
+async function refreshRecent() {
+  recent = await recentFiles()
+}
+const lastSceneKey = 'stillframe.lastScene.v1'
+function rememberScene(id) {
+  try {
+    localStorage.setItem(lastSceneKey, id)
+  } catch {
+    notify('This browser could not remember the last scene.')
+  }
+}
+async function resumeScene() {
+  setBusy(true)
+  try {
+    const panel = localStorage.getItem(panelKey)
+    if (panel === 'adjust') toggleSettings(true)
+    if (panel === 'cameras') toggleSidebar(true)
+    const last = localStorage.getItem(lastSceneKey)
+    await refreshRecent().catch(() => {})
+    if (last === 'house') return
+    if (last === 'courtyard') return await loadSet()
+    // Before session restore was added, only the recent list was recorded.
+    const item = last ? recent.find((entry) => entry.id === last) : recent[0]
+    if (!item) return
+    progress('Restoring ' + item.name)
+    const file = await resumeFile(item)
+    await loadSet(file, item.handle, item, true)
+  } catch (error) {
+    notify(error.message || 'Choose your model from Recent files to reopen it.')
+  } finally {
+    progress()
+    setBusy(false)
+  }
+}
+function reconnect(item, error) {
+  const dialog = $('#reconnect')
+  const reason =
+    error.name === 'NotFoundError'
+      ? 'The original may have moved.'
+      : error.message
+  dialog.querySelector('p').textContent =
+    'Could not open ' +
+    item.name +
+    '. ' +
+    reason +
+    ' Choose the original file to reconnect it.'
+  $('#locateFile').onclick = () => {
+    dialog.close()
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = /\.blend$/i.test(item.name) ? '.blend' : '.glb'
+    const connect = (file, handle) => loadSet(file, handle, { id: item.id })
+    input.onchange = () => {
+      if (input.files[0]) connect(input.files[0])
+    }
+    pickScene(input.accept, input, connect)
+  }
+  dialog.showModal()
+}
+function appendRecent() {
+  if (!recent.length) return
+  const title = document.createElement('div')
+  title.className = 'recentHeading'
+  title.textContent = 'Recent files'
+  menu.append(title)
+  for (const item of recent) {
+    const row = document.createElement('div')
+    row.className = 'recentFile'
+    const button = document.createElement('button')
+    const name = document.createElement('span')
+    name.textContent = item.name
+    const note = document.createElement('small')
+    note.textContent = item.copy
+      ? 'Copy'
+      : new Date(item.opened).toLocaleDateString()
+    button.append(name, note)
+    button.title =
+      item.name + (item.copy ? ' · Local snapshot' : ' · Original file')
+    button.onclick = async () => {
+      menu.hidden = true
+      setBusy(true)
+      progress('Opening ' + item.name)
+      try {
+        const { file, fallback } = await reopen(item)
+        const loaded = await loadSet(file, item.handle, item)
+        if (loaded)
+          notify(
+            fallback
+              ? 'Original unavailable. Opened the saved copy of ' + item.name
+              : 'Opened ' + file.name,
+          )
+      } catch (error) {
+        reconnect(item, error)
+      } finally {
+        progress()
+        setBusy(false)
+      }
+    }
+    const remove = document.createElement('button')
+    remove.className = 'forget'
+    remove.title = remove.ariaLabel =
+      'Remove ' + item.name + ' from recent files'
+    remove.append(createElement(X))
+    remove.onclick = async () => {
+      try {
+        await forgetFile(item.id)
+        if (localStorage.getItem(lastSceneKey) === item.id)
+          rememberScene('house')
+        recent = recent.filter((entry) => entry.id !== item.id)
+        row.remove()
+        if (!recent.length) title.remove()
+      } catch {
+        notify('Could not remove the recent file.')
+      }
+    }
+    row.append(button, remove)
+    menu.append(row)
+  }
+}
+popup(
+  '#scene',
+  ['Desert House', 'Courtyard · Blender', 'Open .blend…', 'Open GLB…'],
+  () => $('#name').textContent,
+  (s) => {
+    if (s === 'Desert House') {
+      switchSet(house, s)
+      rememberScene('house')
+    } else if (s === 'Courtyard · Blender') loadSet()
+    else {
+      pickScene(s === 'Open GLB…' ? '.glb' : '.blend', $('#file'), loadSet)
+    }
+  },
+)
+$('#file').onchange = (e) => {
+  const file = e.target.files[0]
+  e.target.value = ''
+  if (file) loadSet(file)
+}
+async function loadSet(file, handle, previous, restoring = false) {
+  setBusy(true)
+  try {
+    let source, buffer
+    if (!file || /\.blend$/i.test(file.name)) {
+      progress(file ? 'Opening ' + file.name : 'Opening Courtyard')
+      source = await job(
+        '/api/import' + (file ? '' : '?demo=true'),
+        file ?? new Blob(),
+        progress,
+      )
+      buffer = await previewBuffer(source.url)
+    } else buffer = await file.arrayBuffer()
+    const manager = new T.LoadingManager()
+    manager.setURLModifier((url) => {
+      if (!/^(blob:|data:)/.test(url)) throw Error('External resource')
+      return url
+    })
+    const gltf = await new GLTFLoader(manager).parseAsync(buffer, '')
+    const obj = gltf.scene,
+      bounds = new T.Box3().setFromObject(obj)
+    const size = bounds.getSize(new T.Vector3()),
+      max = Math.max(size.x, size.y, size.z)
+    if (!max) throw Error('Empty')
+    obj.position.sub(bounds.getCenter(new T.Vector3())).multiplyScalar(12 / max)
+    obj.scale.multiplyScalar(12 / max)
+    obj.traverse((o) => {
+      if (o.isMesh) o.castShadow = o.receiveShadow = true
+    })
+    obj.updateMatrix()
+    if (source) {
+      obj.sourceId = source.id
+      obj.shot = source.camera
+      setupSet(obj, source.camera || {})
+    }
+    switchSet(
+      obj,
+      file?.name ?? 'Courtyard · Blender',
+      source
+        ? 'blend:' + source.key
+        : JSON.stringify([file.name, file.size, file.lastModified]),
+      !file,
+    )
+    if (custom)
+      custom.traverse((o) => {
+        o.geometry?.dispose()
+        for (const m of [o.material].flat().filter(Boolean)) {
+          for (const v of Object.values(m)) if (v?.isTexture) v.dispose()
+          m.dispose()
+        }
+      })
+    custom = obj
+    if (!file) rememberScene('courtyard')
+    else if (restoring) rememberScene(previous.id)
+    else {
+      try {
+        const id = await rememberFile(file, handle, previous)
+        rememberScene(id)
+        await refreshRecent()
+      } catch (error) {
+        rememberScene('house')
+        console.warn(error)
+        notify(
+          'Scene opened, but browser storage could not save it to Recent files.',
+        )
+      }
+    }
+    return true
+  } catch (error) {
+    console.error(error)
+    if (!showConnectionHelp(error)) {
+      if (previous && !restoring) reconnect(previous, error)
+      else notify(error.message || 'Could not load the set.')
+    }
+    return false
+  } finally {
+    progress()
+    setBusy(false)
+  }
+}
+$('#reset').onclick = reset
+$('#expand').onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  } catch {
+    notify('Fullscreen is unavailable in this browser view.')
+  }
+}
+$('#help').onclick = () => $('dialog').showModal()
+$('#close').onclick = () => $('dialog').close()
+const keys = new Set(),
+  pointers = new Map()
+function movementMultiplier(event) {
+  return event?.shiftKey || keys.has('ShiftLeft') || keys.has('ShiftRight')
+    ? 3
+    : 1
+}
+function pitch(amount) {
+  camera.rotation.x = T.MathUtils.clamp(
+    camera.rotation.x + amount,
+    -1.565,
+    1.565,
+  )
+  dirty = true
+}
+function yaw(amount) {
+  camera.rotation.y += amount
+  dirty = true
+}
+const arrows = {
+  ArrowUp: pitch,
+  ArrowDown: (angle) => pitch(-angle),
+  ArrowLeft: yaw,
+  ArrowRight: (angle) => yaw(-angle),
+}
+const holdStarts = new Map()
+window.onkeydown = (e) => {
+  if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
+    if (!menu.hidden) menu.hidden = true
+    else if (!inspector.hidden) toggleSettings(false)
+    else toggleSidebar(false)
+  }
+  if (
+    document.querySelector('dialog[open]') ||
+    e.ctrlKey ||
+    e.metaKey ||
+    e.altKey
+  )
+    return
+  // Allow rendering immediately after choosing an option in Adjust.
+  if (e.code === 'KeyP' && !e.target.matches('input[type=number]')) {
+    e.preventDefault()
+    if (!e.repeat) $('#render').click()
+    return
+  }
+  if (e.target.matches('#inspector input[type=number], #inspector select'))
+    return
+  if (Object.hasOwn(arrows, e.code)) {
+    if (e.target.matches('input')) return
+    e.preventDefault()
+    if (!e.repeat) {
+      arrows[e.code](T.MathUtils.degToRad(0.5) * movementMultiplier(e))
+      holdStarts.set(e.code, performance.now() + 160)
+    }
+    return
+  }
+  keys.add(e.code)
+  if (!e.repeat)
+    $(
+      {
+        KeyI: '#adjust',
+        KeyC: '#cameras',
+        KeyV: '#save',
+        KeyR: '#reset',
+        KeyG: '#grid',
+        KeyF: '#expand',
+      }[e.code] || '#none',
+    )?.click()
+}
+window.onkeyup = (e) => {
+  keys.delete(e.code)
+  holdStarts.delete(e.code)
+}
+window.onblur = () => {
+  keys.clear()
+  holdStarts.clear()
+  pointers.clear()
+}
+canvas.oncontextmenu = (e) => e.preventDefault()
+canvas.onpointerdown = (e) => {
+  canvas.setPointerCapture(e.pointerId)
+  pointers.set(e.pointerId, e)
+}
+canvas.onlostpointercapture = (e) => pointers.delete(e.pointerId)
+canvas.onpointermove = (e) => {
+  const last = pointers.get(e.pointerId)
+  if (!last) return
+  const dx = e.clientX - last.clientX,
+    dy = e.clientY - last.clientY
+  pointers.set(e.pointerId, e)
+  const scale = (36 / lens / canvas.clientWidth) * movementMultiplier(e)
+  if (pointers.size > 1 || e.buttons !== 1) {
+    const other = [...pointers.values()].find((p) => p !== e)
+    if (other) {
+      const distance = (p) =>
+        Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY)
+      camera.translateZ((distance(last) - distance(e)) * scale * 10)
+    }
+    camera.translateX(-dx * scale * 10)
+    camera.translateY(dy * scale * 10)
+  } else {
+    camera.rotation.y -= dx * scale
+    pitch(-dy * scale)
+  }
+  dirty = true
+}
+canvas.onwheel = (e) => {
+  e.preventDefault()
+  // Some browsers turn Shift + vertical scroll into horizontal wheel events.
+  const delta = e.deltaY || (e.shiftKey ? e.deltaX : 0)
+  camera.translateZ(
+    T.MathUtils.clamp(delta, -150, 150) * 0.006 * movementMultiplier(e),
+  )
+  dirty = true
+}
+let previous = performance.now()
+function loop(now) {
+  const multiplier = movementMultiplier()
+  const step = Math.min(0.06, (now - previous) / 1000) * speed * multiplier
+  for (const [code, start] of holdStarts) {
+    if (
+      now <= start ||
+      document.querySelector('dialog[open]') ||
+      document.activeElement === hour
+    )
+      continue
+    const elapsed = Math.min(0.06, (now - Math.max(previous, start)) / 1000)
+    arrows[code](T.MathUtils.degToRad(25) * elapsed * multiplier)
+  }
+  previous = now
+  const axis = (a, b) => +keys.has('Key' + a) - keys.has('Key' + b)
+  const delta = new T.Vector3(axis('D', 'A'), axis('E', 'Q'), axis('S', 'W'))
+  if (delta.lengthSq() && !document.querySelector('dialog[open]')) {
+    delta.normalize().multiplyScalar(step)
+    camera.translateX(delta.x)
+    camera.position.y += delta.y
+    camera.translateZ(delta.z)
+    dirty = true
+  }
+  if (dirty) {
+    if (!inspector.hidden || !$('#cameraReadout').hidden) syncCamera()
+    if (!sidebar.hidden) markCurrent()
+    summaries(lens, aspectLabel(), styleName(), resolutionName())
+    prefs.schedule()
+    draw()
+    dirty = false
+  }
+  requestAnimationFrame(loop)
+}
+requestAnimationFrame(loop)
+$('#done').onclick = () => $('#result').close()
+function setBusy(busy) {
+  $('#render').disabled = $('#scene').disabled = busy
+  $('#sceneLightNote').disabled = busy
+  for (const el of document.querySelectorAll(
+    '#inspector input:not([type=number]), #inspector select, .resetSection, #hour, #marks button',
+  ))
+    el.disabled = busy
+  updateBatch()
+}
+
+function cyclesParams(position, quaternion, lens, ratio) {
+  return {
+    position: subject.worldToLocal(position.clone()).toArray(),
+    rotation: quaternion.toArray(),
+    lens,
+    ratio,
+    scale: subject.scale.x,
+    ...lightingState,
+    resolution: options().resolution,
+    samples: options().samples,
+    originalLighting: options().original,
+  }
+}
+
+// Use a separate camera so navigation and saved views stay untouched.
+function capture(view, config) {
+  const aspect = aspectRatio(view.aspect)
+  const shot = new T.PerspectiveCamera(
+    T.MathUtils.radToDeg(2 * Math.atan(18 / (view.lens * aspect))),
+    aspect,
+    camera.near,
+    camera.far,
+  )
+  shot.position.fromArray(view.position)
+  shot.rotation.fromArray(view.rotation)
+  const w = Math.round(config.resolution * Math.min(1, aspect))
+  const h = Math.round(config.resolution / Math.max(1, aspect))
+  try {
+    renderer.setSize(w, h, false)
+    preview.draw(subject, shot, config)
+    if (renderer.getContext().isContextLost())
+      throw Error('WebGL context lost. Try a lower resolution.')
+    return png()
+  } finally {
+    resize()
+  }
+}
+async function batchPreviews(info) {
+  const config = options()
+  const views = [...library.views].sort((a, b) => a.number - b.number)
+  const styles = config.all
+    ? ['viewport', 'clay', 'flat', 'depth']
+    : [config.style]
+  const total = views.length * styles.length
+  info.textContent = 'Keep this tab open until the batch finishes.'
+  const { id, output } = await request('/api/guides/' + subject.sourceId, '{}')
+  let saved = 0
+  const failed = []
+  for (const view of views) {
+    for (const style of styles) {
+      progress(
+        saved +
+          failed.length +
+          1 +
+          '/' +
+          total +
+          ' · Camera ' +
+          view.number +
+          ' · ' +
+          style,
+      )
+      try {
+        const blob = await capture(view, { ...config, style })
+        await request(
+          '/api/guides/' + id + '/' + view.number + '/' + style,
+          blob,
+        )
+        saved++
+      } catch (error) {
+        failed.push(view.number + ' ' + style)
+        console.error(error)
+        if (showConnectionHelp(error) || renderer.getContext().isContextLost())
+          throw Error(error.message + ' Saved ' + saved + ' PNGs to ' + output)
+      }
+    }
+  }
+  return { total, failed, output }
+}
+async function batchCycles(info) {
+  const shots = library.views.map((view) => ({
+    number: view.number,
+    ...cyclesParams(
+      new T.Vector3().fromArray(view.position),
+      new T.Quaternion().setFromEuler(new T.Euler().fromArray(view.rotation)),
+      view.lens,
+      aspectRatio(view.aspect),
+    ),
+  }))
+  info.textContent = 'Rendering saved cameras in number order…'
+  progress('Sending cameras to Blender')
+  return job('/api/batch/' + subject.sourceId, JSON.stringify(shots), progress)
+}
+
+$('#batch').onclick = async () => {
+  const info = $('#batchInfo')
+  setBusy(true)
+  try {
+    const { total, failed, output } = await (options().style === 'cycles'
+      ? batchCycles(info)
+      : batchPreviews(info))
+    const summary =
+      'Saved ' + (total - failed.length) + ' of ' + total + ' PNGs'
+    info.textContent =
+      summary +
+      ' to ' +
+      output +
+      (failed.length ? ' · Failed cameras ' + failed.join(', ') : '')
+    notify(summary + ' · See Cameras for details')
+  } catch (error) {
+    info.textContent = error.message
+    if (!showConnectionHelp(error)) notify(error.message)
+  } finally {
+    progress()
+    setBusy(false)
+  }
+}
+
+async function renderCycles(filename) {
+  const params = cyclesParams(camera.position, camera.quaternion, lens, ratio)
+  progress('Sending camera to Blender')
+  const result = await job(
+    '/api/render/' + subject.sourceId,
+    JSON.stringify(params),
+    progress,
+  )
+  $('#still').src = result.url
+  await $('#still').decode()
+  $('#download').href = result.url
+  $('#download').download = filename
+  $('#details').textContent =
+    result.size.join(' × ') + ' · ' + params.lens + ' mm'
+  $('dialog[open]')?.close()
+  $('#result').showModal()
+}
+function captureName(prefix) {
+  return (
+    prefix +
+    '-' +
+    lens +
+    'mm-' +
+    (subject.sourceId && options().original
+      ? 'scene'
+      : $('output').value.replace(':', '')) +
+    '.png'
+  )
+}
+
+async function png() {
+  const blob = await new Promise((resolve) =>
+    canvas.toBlob(resolve, 'image/png'),
+  )
+  if (!blob) throw Error('PNG encoding failed')
+  return blob
+}
+function download(blob, filename) {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = filename
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+}
+
+$('#render').onclick = async () => {
+  const label = $('#render span')
+  setBusy(true)
+  label.textContent = 'Rendering…'
+  try {
+    const config = options()
+    if (config.style === 'cycles')
+      return await renderCycles(captureName('PreViz Studio'))
+    const view = {
+      position: camera.position.toArray(),
+      rotation: camera.rotation.toArray(),
+      lens,
+      aspect: aspectLabel(),
+    }
+    const name = captureName('PreViz Studio-' + config.style)
+    download(await capture(view, config), name)
+    notify(styleName() + ' PNG captured · ' + resolutionName())
+  } catch (error) {
+    if (!showConnectionHelp(error)) notify(error.message)
+  } finally {
+    progress()
+    setBusy(false)
+    label.textContent = 'Render ' + resolutionName()
+  }
+}
+
+resumeScene()

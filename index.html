@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>PreViz Studio — Virtual camera</title>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg viewBox="0 0 36 32" width="34" fill="currentColor">
+          <path
+            d="M0 29 11 3h7L7 29zm10 0L21 3h7L17 29zm10 0L31 3h5L25 29z"
+          /></svg
+        >PreViz Studio</strong
+      >
+      <div class="divider"></div>
+      <button id="scene">
+        <i data-lucide="box"></i><span id="name">Desert House</span
+        ><i data-lucide="chevron-down"></i>
+      </button>
+      <input type="file" id="file" accept=".glb,.blend" hidden />
+      <button id="help" title="Camera controls" aria-label="Camera controls">
+        <i data-lucide="keyboard"></i><span>Controls</span>
+      </button>
+      <button
+        id="cameras"
+        aria-expanded="false"
+        aria-controls="shots"
+        aria-label="Saved cameras"
+        title="Saved cameras (C)"
+      >
+        <i data-lucide="bookmark"></i><span>Cameras</span>
+      </button>
+      <button
+        id="adjust"
+        title="Shot settings (I)"
+        aria-label="Shot settings"
+        aria-expanded="false"
+        aria-controls="inspector"
+      >
+        <i data-lucide="sliders-horizontal"></i><span>Adjust</span>
+      </button>
+      <button id="render" aria-keyshortcuts="P">
+        <i data-lucide="camera"></i><span>Render 4K</span>
+      </button>
+    </header>
+    <div class="workspace">
+      <main>
+        <section id="frame">
+          <canvas tabindex="0" aria-label="Camera view"></canvas>
+          <div id="matte">
+            <svg
+              id="guides"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path id="lines"></path>
+              <path id="safeLines"></path>
+            </svg>
+            <div id="cross"></div>
+            <div id="corners"><b></b><b></b><b></b><b></b></div>
+          </div>
+          <div id="cameraReadout" hidden>
+            <span>X <strong></strong></span>
+            <span>Y <strong></strong></span>
+            <span>Z <strong></strong></span>
+            <span>Yaw <strong></strong></span>
+            <span>Pitch <strong></strong></span>
+          </div>
+        </section>
+      </main>
+      <aside id="inspector" hidden aria-label="Shot settings">
+        <div class="row">
+          <h2>Shot settings</h2>
+          <button id="hideSettings" aria-label="Close shot settings">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <section class="adjustSection" id="cameraSettings">
+          <details>
+            <summary>Camera position<small></small></summary>
+            <div class="section">
+              <small>Blender axes · Scene units</small>
+              <div class="coords">
+                <label>X<input id="posX" type="number" step="0.1" /></label>
+                <label>Y<input id="posY" type="number" step="0.1" /></label>
+                <label
+                  >Z · Height<input id="posZ" type="number" step="0.1"
+                /></label>
+              </div>
+              <div class="coords">
+                <label
+                  >Yaw (°)<input id="yaw" type="number" step="0.5"
+                /></label>
+                <label
+                  >Pitch (°)<input
+                    id="pitch"
+                    type="number"
+                    step="0.5"
+                    min="-89.67"
+                    max="89.67"
+                /></label>
+              </div>
+            </div>
+          </details>
+          <button
+            class="resetSection"
+            aria-label="Reset camera position"
+            title="Reset camera position"
+          >
+            <i data-lucide="rotate-ccw"></i>
+          </button>
+        </section>
+        <section class="adjustSection" id="composition">
+          <details>
+            <summary>Composition<small></small></summary>
+            <div class="section">
+              <label class="row"
+                >Guide<select id="guide">
+                  <option value="off">None</option>
+                  <option value="thirds">Rule of thirds</option>
+                  <option value="gold">Golden ratio</option>
+                  <option value="center">Center lines</option>
+                  <option value="diagonal">Diagonals</option>
+                </select></label
+              >
+              <label class="row"
+                >Frame mask<select id="mask">
+                  <option value="0">None</option>
+                  <option value="2.39">2.39:1 Scope</option>
+                  <option value="2">2:1</option>
+                  <option value="1.85">1.85:1 Flat</option>
+                  <option value="1.77777778">16:9</option>
+                  <option value="1.33333333">4:3</option>
+                  <option value="1">1:1</option>
+                  <option value="0.5625">9:16</option>
+                </select></label
+              >
+              <label class="row"
+                >Safe areas<input type="checkbox" id="safe"
+              /></label>
+              <label class="row"
+                >Viewfinder<input type="checkbox" id="finder" checked
+              /></label>
+              <label class="row"
+                >Camera position<input type="checkbox" id="showPosition"
+              /></label>
+              <small>Overlays appear only in the preview.</small>
+            </div>
+          </details>
+          <button
+            class="resetSection"
+            aria-label="Reset composition"
+            title="Reset composition"
+          >
+            <i data-lucide="rotate-ccw"></i>
+          </button>
+        </section>
+        <section class="adjustSection" id="renderOptions">
+          <details open>
+            <summary>Render settings<small></small></summary>
+            <div class="section">
+              <label class="row"
+                >Style<select id="style">
+                  <option value="viewport">Viewport</option>
+                  <option value="clay">Clay</option>
+                  <option value="flat">Flat colour</option>
+                  <option value="depth">Depth</option>
+                  <option value="cycles">Cycles</option>
+                </select></label
+              >
+              <label class="row"
+                >Resolution<select id="resolution">
+                  <option value="1280">720p</option>
+                  <option value="1920" selected>1080p</option>
+                  <option value="2048">2K · 2048</option>
+                  <option value="3840">4K</option>
+                </select></label
+              >
+              <label class="row" id="qualityRow" hidden
+                >Quality<select id="quality">
+                  <option value="2">Draft · 2 samples</option>
+                  <option value="16">Standard · 16</option>
+                  <option value="64">High · 64</option>
+                </select></label
+              >
+
+              <small id="modeHelp"></small>
+              <small id="blendHelp"
+                >Open a .blend file for Cycles, scene lighting and batch
+                rendering.</small
+              >
+              <label class="row" id="guidesRow" hidden
+                >Batch all four previews<input type="checkbox" id="allGuides"
+              /></label>
+              <div id="depthControls" hidden>
+                <label class="row" for="depthRange"
+                  >Depth limit · scene units<span></span
+                ></label>
+                <input
+                  id="depthRange"
+                  type="range"
+                  min="1"
+                  max="100"
+                  value="12"
+                />
+              </div>
+            </div>
+          </details>
+          <button
+            class="resetSection"
+            aria-label="Reset render settings"
+            title="Reset render settings"
+          >
+            <i data-lucide="rotate-ccw"></i>
+          </button>
+        </section>
+        <section class="adjustSection" id="lightSettings">
+          <details>
+            <summary>Lighting<small></small></summary>
+            <div class="section">
+              <label class="row"
+                >Lighting<select id="lightingMode">
+                  <option value="studio">PreViz Studio</option>
+                  <option value="original">Blender scene</option>
+                </select></label
+              >
+              <div id="sunSettings">
+                <label class="row" for="sunTurn"
+                  >Sun rotation<span></span
+                ></label>
+                <input
+                  id="sunTurn"
+                  type="range"
+                  min="-180"
+                  max="180"
+                  value="0"
+                />
+                <label class="row" for="cover">Cloud cover<span></span></label>
+                <input id="cover" type="range" min="0" max="100" value="30" />
+                <label class="row" for="power"
+                  >Light intensity<span></span
+                ></label>
+                <input id="power" type="range" min="0" max="200" value="100" />
+              </div>
+              <small id="sceneHelp"
+                >Preview lighting approximates the Blender scene.</small
+              >
+            </div>
+          </details>
+          <button
+            class="resetSection"
+            aria-label="Reset lighting"
+            title="Reset lighting"
+          >
+            <i data-lucide="rotate-ccw"></i>
+          </button>
+        </section>
+        <section class="adjustSection" id="look">
+          <details>
+            <summary>Colour &amp; contrast<small></small></summary>
+            <div class="section">
+              <small>Applies to Viewport and Clay renders only.</small>
+              <label class="row" for="exposure">Exposure<span></span></label>
+              <input
+                type="range"
+                id="exposure"
+                min="-3"
+                max="3"
+                step=".1"
+                value="0"
+              />
+              <label class="row" for="contrast">Contrast<span></span></label>
+              <input
+                type="range"
+                id="contrast"
+                min="60"
+                max="160"
+                value="115"
+              />
+              <label class="row"
+                >Ambient occlusion<input type="checkbox" id="ao" checked
+              /></label>
+            </div>
+          </details>
+          <button
+            class="resetSection"
+            aria-label="Reset colour &amp; contrast"
+            title="Reset colour &amp; contrast"
+          >
+            <i data-lucide="rotate-ccw"></i>
+          </button>
+        </section>
+      </aside>
+      <aside id="shots" hidden aria-label="Saved cameras">
+        <div class="row">
+          <h2>Saved cameras</h2>
+          <button id="dismiss" aria-label="Close saved cameras">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <button id="save" title="Save current view (V)">
+          <i data-lucide="plus"></i>Save current view<kbd>V</kbd>
+        </button>
+        <div id="batchPanel" hidden>
+          <button id="batchSettings">Render settings</button>
+          <button id="batch" disabled>Render all in 4K</button>
+          <div id="batchInfo" role="status"></div>
+        </div>
+        <div id="list"></div>
+        <div id="empty">
+          Save a view to return to its angle, lens and aspect ratio.
+        </div>
+      </aside>
+    </div>
+    <template id="shot">
+      <div class="shot">
+        <button class="recall"><img alt="" /><span></span></button>
+        <button class="remove"><i data-lucide="trash-2"></i></button>
+      </div>
+    </template>
+    <footer>
+      <div class="settings">
+        <div>
+          <label for="lens">Lens</label
+          ><button id="lens">
+            <i data-lucide="aperture"></i><span>35 mm</span
+            ><i data-lucide="chevron-down"></i>
+          </button>
+        </div>
+        <div>
+          <label for="ratio">Aspect ratio</label
+          ><button id="ratio">
+            <i data-lucide="proportions"></i><span>2.39:1</span
+            ><i data-lucide="chevron-down"></i>
+          </button>
+        </div>
+        <div>
+          <label>View</label>
+          <div class="group">
+            <button
+              id="grid"
+              title="Rule of thirds (G)"
+              aria-label="Rule of thirds"
+              aria-pressed="false"
+            >
+              <i data-lucide="grid-3x3"></i>
+            </button>
+            <button
+              id="reset"
+              title="Reset camera (R)"
+              aria-label="Reset camera"
+            >
+              <i data-lucide="rotate-ccw"></i>
+            </button>
+            <button id="expand" title="Fullscreen (F)" aria-label="Fullscreen">
+              <i data-lucide="maximize"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+      <button id="sceneLightNote" hidden>
+        Blender lighting · Switch to time of day
+      </button>
+      <div class="time">
+        <div class="row">
+          <label for="hour">Time of day</label><output></output>
+        </div>
+        <div class="track">
+          <input
+            type="range"
+            id="hour"
+            min="0"
+            max="1440"
+            step="5"
+            value="1050"
+          />
+        </div>
+        <div id="marks"></div>
+      </div>
+    </footer>
+    <div id="menu" hidden></div>
+    <div id="toast" hidden></div>
+    <dialog>
+      <button id="close" aria-label="Close"><i data-lucide="x"></i></button>
+      <h2>Camera controls</h2>
+      <p>Look around <kbd>Drag</kbd></p>
+      <p>Pan <kbd>Right drag · Two fingers</kbd></p>
+      <p>Move <kbd>W A S D · Scroll · Pinch</kbd></p>
+      <p>Turn left / right <kbd>← / →</kbd></p>
+      <p>Pitch up / down <kbd>↑ / ↓</kbd></p>
+      <p>Saved cameras / Save view <kbd>C / V</kbd></p>
+      <p>Shot settings <kbd>I</kbd></p>
+      <p>Render current view <kbd>P</kbd></p>
+      <p>Move down / up <kbd>Q / E</kbd></p>
+      <p>All camera movement ×3 <kbd>Shift</kbd></p>
+      <p>Grid / Reset / Fullscreen <kbd>G / R / F</kbd></p>
+    </dialog>
+    <div id="progress" role="status" hidden></div>
+    <dialog id="result">
+      <div class="row">
+        <h2>Cycles render</h2>
+        <button id="done" aria-label="Close render">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <img id="still" alt="Finished Blender Cycles render" />
+      <div class="row">
+        <span id="details"></span><a download id="download">Download PNG</a>
+      </div>
+    </dialog>
+    <dialog id="reconnect" aria-labelledby="reconnectTitle">
+      <h2 id="reconnectTitle">Reconnect recent file</h2>
+      <p></p>
+      <form method="dialog" class="row">
+        <button>Cancel</button>
+        <button type="button" id="locateFile">Choose file…</button>
+      </form>
+    </dialog>
+    <dialog id="connection" aria-labelledby="connectionTitle">
+      <h2 id="connectionTitle">Connect to Blender</h2>
+      <p></p>
+      <div>
+        On Mac, unzip the PreViz Studio package and run
+        <strong>Start PreViz Studio.command</strong>. Keep Terminal open and use
+        <a href="http://127.0.0.1:8000/" target="_blank" rel="noopener"
+          >the local app</a
+        >. For other systems, follow the README.
+      </div>
+      <div>
+        Without the service, export a GLB from Blender and choose
+        <bdi>Open GLB…</bdi> here.
+      </div>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>

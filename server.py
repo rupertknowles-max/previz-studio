@@ -1,0 +1,291 @@
+"""Single-user local Blender bridge. Only open trusted, packed scenes."""
+import hashlib
+import importlib.util
+import sys
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+from typing import Literal
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+ROOT = Path(__file__).resolve().parent
+scratch = tempfile.TemporaryDirectory(prefix="stillframe-")
+CACHE = Path(scratch.name)
+worker = ThreadPoolExecutor(max_workers=1)
+jobs = {}
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
+
+
+@app.middleware("http")
+async def local_only(request: Request, call_next):
+    if request.method != "GET" and (
+        request.headers.get("x-stillframe") != "1"
+        or request.headers.get("origin", str(request.base_url).rstrip("/")) != str(request.base_url).rstrip("/")
+    ):
+        return JSONResponse({"detail": "Use the local PreViz Studio app."}, 403)
+    return await call_next(request)
+
+
+@app.get("/")
+def home():
+    return FileResponse(ROOT / "dist/index.html")
+
+
+@app.get("/api/health")
+def health():
+    return {"service": "PreViz Studio", "blender": bool(shutil.which(os.getenv("BLENDER", "blender")))}
+
+
+def blender(folder, source, script, output):
+    command = [
+        os.getenv("BLENDER", "blender"), "--background", "--factory-startup",
+        "--disable-autoexec", str(source), "-t", str(min(8, os.cpu_count() or 4)), "--python-exit-code", "1",
+        "--python", str(ROOT / "scripts" / script), "--", str(output)
+    ]
+    with (folder / "blender.log").open("wb") as log:
+        subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, cwd=folder,
+                       check=True, timeout=3600)
+
+
+def cycles(job, folder, source):
+    job["status"] = "Rendering in Cycles"
+    blender(folder, source, "render.py", folder)
+    if not (folder / "still.png").is_file():
+        raise RuntimeError("Missing render")
+    if importlib.util.find_spec("oidn"):
+        job["status"] = "Denoising"
+        cleaned = folder / "clean.png"
+        result = subprocess.run([sys.executable, str(ROOT / "scripts/denoise.py"),
+                                 str(folder / "still.png"), str(cleaned)])
+        if result.returncode == 0:
+            cleaned.replace(folder / "still.png")
+
+
+def run(folder, source, preview):
+    job = jobs[folder.name]
+    try:
+        if preview:
+            job["status"] = "Building GLB preview"
+            blender(folder, source, "export_glb.py", folder / "preview.glb")
+            job["camera"] = json.loads((folder / "preview.json").read_text())
+            job["url"] = f"/api/jobs/{folder.name}/preview.glb"
+        else:
+            cycles(job, folder, source)
+            job["url"] = f"/api/jobs/{folder.name}/still.png"
+        job["status"] = "done"
+    except Exception as exc:
+        print(f"Blender job {folder}: {exc}", flush=True)
+        job["error"] = ("Blender could not open the set. Check the file and Blender installation."
+                        if preview else "Cycles failed. See the Blender log in the local server terminal.")
+        job["status"] = "error"
+
+
+def new_job():
+    folder = CACHE / uuid.uuid4().hex
+    folder.mkdir()
+    return folder
+
+
+@app.post("/api/import")
+async def load(request: Request, demo: bool = False):
+    folder = new_job()
+    source = folder / "source.blend"
+    digest = hashlib.sha256()
+    if demo:
+        data = (ROOT / "samples/Courtyard.blend").read_bytes()
+        source.write_bytes(data)
+        digest.update(data)
+    else:
+        with source.open("wb") as out:
+            async for block in request.stream():
+                if out.tell() + len(block) > 512 * 1024**2:
+                    raise HTTPException(413, "Set exceeds 512 MiB.")
+                digest.update(block)
+                out.write(block)
+    with source.open("rb") as f:
+        if not f.read(8).startswith((b"BLENDER", b"\x28\xb5\x2f\xfd", b"\x1f\x8b")):
+            raise HTTPException(400, "Expected a Blender file.")
+    jobs[folder.name] = {"status": "Queued", "key": digest.hexdigest()}
+    worker.submit(run, folder, source, True)
+    return {"id": folder.name}
+
+
+Vec = tuple[float, float, float]
+
+
+class Shot(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+    resolution: Literal[1280, 1920, 2048, 3840] = 3840
+    samples: Literal[2, 16, 64] | None = None
+    originalLighting: bool = False
+    position: Vec
+    rotation: tuple[float, float, float, float]
+    scale: float = Field(gt=0)
+    lens: float = Field(ge=1, le=500)
+    ratio: float = Field(ge=.5, le=3)
+    direction: Vec
+    cover: float = Field(default=0, ge=0, le=1)
+    energy: float = Field(ge=0, le=10)
+    sunColor: Vec
+    skyColor: Vec
+    ambient: float = Field(ge=0, le=5)
+
+
+def scene_source(scene_id):
+    source_job = jobs.get(scene_id, {})
+    if source_job.get("status") != "done" or "key" not in source_job:
+        raise HTTPException(404, "Reopen the Blender set to render it.")
+    return CACHE / scene_id / "source.blend"
+
+
+def prepare_shot(folder, shot):
+    size = [math.floor(shot.resolution * min(1, aspect) + .5) for aspect in (shot.ratio, 1/shot.ratio)]
+    params = dict(shot.model_dump(), size=size, samples=shot.samples or int(os.getenv("SAMPLES", "16")))
+    (folder / "shot.json").write_text(json.dumps(params))
+    return size
+
+
+@app.post("/api/render/{scene_id}")
+def render(scene_id: str, shot: Shot):
+    source = scene_source(scene_id)
+    folder = new_job()
+    size = prepare_shot(folder, shot)
+    jobs[folder.name] = {"status": "Queued", "size": size}
+    worker.submit(run, folder, source, False)
+    return {"id": folder.name}
+
+
+class SavedShot(Shot):
+    number: int = Field(gt=0, le=2**53 - 1)
+
+
+def run_batch(folder, source, shots, output):
+    job = jobs[folder.name]
+    failed = []
+    for index, shot in enumerate(shots, 1):
+        name = f"Camera-{shot.number:02d}"
+        work = folder / name
+        job.update(status="Preparing", batch_camera=name, index=index)
+        try:
+            work.mkdir()
+            prepare_shot(work, shot)
+            cycles(job, work, source)
+            job["status"] = "Saving PNG"
+            shutil.move(work / "still.png", output / f"{name}.png")
+        except Exception as exc:
+            print(f"Batch render {work}: {exc}", flush=True)
+            failed.append(shot.number)
+    job.update(failed=failed, status="done")
+
+
+def output_folder(folder):
+    output = ROOT / "Renders" / (datetime.now().strftime("%Y-%m-%d_%H-%M-%S-") + folder.name[:6])
+    try:
+        output.mkdir(parents=True)
+    except OSError:
+        raise HTTPException(500, "Cannot create the batch folder in the project’s Renders folder.")
+    return output
+
+
+@app.post("/api/guides/{scene_id}")
+def start_guides(scene_id: str):
+    scene_source(scene_id)
+    folder = new_job()
+    output = output_folder(folder)
+    jobs[folder.name] = {"status": "ready", "guides": str(output)}
+    return {"id": folder.name, "output": str(output)}
+
+
+@app.post("/api/guides/{batch_id}/{number}/{style}")
+async def save_guide(batch_id: str, number: int,
+                     style: Literal["viewport", "clay", "flat", "depth"], request: Request):
+    output = jobs.get(batch_id, {}).get("guides")
+    if not output or not 1 <= number < 2**53:
+        raise HTTPException(404, "Unknown batch or camera.")
+    data = bytearray()
+    async for block in request.stream():
+        if len(data) + len(block) > 64 * 1024**2:
+            raise HTTPException(413, "Preview exceeds 64 MiB.")
+        data.extend(block)
+    if not data.startswith(b"\x89PNG\r\n\x1a\n") or not data.endswith(b"IEND\xaeB`\x82"):
+        raise HTTPException(400, "Expected a PNG image.")
+    folder = Path(output) / f"Camera-{number:02d}"
+    try:
+        folder.mkdir(exist_ok=True)
+        with (folder / f"{style}.png").open("xb") as file:
+            file.write(data)
+    except OSError:
+        raise HTTPException(500, "Could not save the preview PNG.")
+    return {"saved": True}
+
+
+@app.post("/api/batch/{scene_id}")
+def batch(scene_id: str, shots: list[SavedShot]):
+    source = scene_source(scene_id)
+    if not shots or len({shot.number for shot in shots}) != len(shots):
+        raise HTTPException(400, "Choose saved cameras with unique numbers.")
+    folder = new_job()
+    output = output_folder(folder)
+    jobs[folder.name] = {"status": "Queued", "total": len(shots), "output": str(output)}
+    worker.submit(run_batch, folder, source, sorted(shots, key=lambda shot: shot.number), output)
+    return {"id": folder.name}
+
+
+@app.get("/api/jobs/{job_id}")
+def progress(job_id: str):
+    if job_id not in jobs:
+        raise HTTPException(404, "Job expired. Reopen your set.")
+    state = jobs[job_id].copy()
+    log = CACHE / job_id / state.get("batch_camera", "") / "blender.log"
+    if state["status"] == "Rendering in Cycles" and log.exists():
+        with log.open("rb") as f:
+            f.seek(max(0, log.stat().st_size - 4096))
+            matches = re.findall(rb"(?:Rendered (\d+/\d+) Tiles, )?Sample (\d+/\d+)", f.read())
+            if matches:
+                tiles, samples = matches[-1]
+                if tiles:
+                    state["status"] += " · Tiles " + tiles.decode()
+                state["status"] += " · Samples " + samples.decode()
+    if "batch_camera" in state and state["status"] != "done":
+        state["status"] = (f'{state["index"]}/{state["total"]} · {state["batch_camera"]} · '
+                           + state["status"])
+    return state
+
+
+@app.get("/api/jobs/{job_id}/{asset}")
+def asset(job_id: str, asset: str):
+    if jobs.get(job_id, {}).get("url") != f"/api/jobs/{job_id}/{asset}":
+        raise HTTPException(404)
+    return FileResponse(CACHE / job_id / asset)
+
+
+if __name__ == "__main__":
+    import uvicorn
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=8000, access_log=False))
+    if "--open" in sys.argv:
+        import threading
+        import time
+        import webbrowser
+
+        def launch_browser():
+            for _ in range(100):
+                if server.started:
+                    webbrowser.open("http://127.0.0.1:8000")
+                    return
+                time.sleep(.1)
+
+        threading.Thread(target=launch_browser, daemon=True).start()
+    server.run()
