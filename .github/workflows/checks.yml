@@ -1,0 +1,67 @@
+name: Test and package
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          npm ci
+          python -m pip install -r requirements.txt
+          npx playwright install --with-deps --only-shell chromium
+      - name: Install Blender
+        working-directory: ${{ runner.temp }}
+        run: |
+          archive=blender-4.3.2-linux-x64.tar.xz
+          curl -fsSL --retry 3 "https://download.blender.org/release/Blender4.3/$archive" -o "$archive"
+          echo "4da1c956673c0485e63054e563ee69198cc8f80d8157dd7592dffc8a6a5592e6  $archive" | sha256sum --check
+          tar -xf "$archive"
+          echo "$PWD/blender-4.3.2-linux-x64" >> "$GITHUB_PATH"
+      - name: Test, build and verify the release ZIP
+        run: npm run check
+      - name: Store tested Mac package
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: mac-package
+          path: releases/PreViz-Studio-*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: checks
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: mac-package
+      - name: Publish verified tagged build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          zip="PreViz-Studio-${GITHUB_REF_NAME#v}.zip"
+          unzip -p "$zip" '*/CHANGELOG.md' | awk '/^## / && ++n == 2 {exit} n == 1 {print}' > notes.md
+          gh release create "$GITHUB_REF_NAME" "$zip" --verify-tag --title "PreViz Studio $GITHUB_REF_NAME" --notes-file notes.md
