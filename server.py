@@ -1,6 +1,5 @@
 """Single-user local Blender bridge. Only open trusted, packed scenes."""
 import hashlib
-import importlib.util
 import sys
 import json
 import math
@@ -83,19 +82,13 @@ def cycles(job, folder, source):
         (folder / "blender.log").replace(folder / "metal.log")
         (folder / "force-cpu").touch()
         render_attempt(folder, source)
-    if importlib.util.find_spec("oidn"):
-        job["status"] = "Denoising"
-        cleaned = folder / "clean.png"
-        result = subprocess.run([sys.executable, str(ROOT / "scripts/denoise.py"),
-                                 str(folder / "still.png"), str(cleaned)])
-        if result.returncode == 0:
-            cleaned.replace(folder / "still.png")
 
 
 def save_cycles(work, output, shot, number=None):
     metadata = shot.metadata
     if metadata is not None:
-        metadata.setdefault("render", {})["device"] = (work / "device.txt").read_text()
+        metadata.setdefault("render", {}).update(
+            device=(work / "device.txt").read_text(), denoise=shot.denoise)
         metadata["colour"] = json.loads((work / "colour.json").read_text())
     return save_frame(output, (work / "still.png").read_bytes(), "cycles", number, metadata)
 
@@ -164,6 +157,7 @@ class Shot(BaseModel):
     metadata: dict | None = None
     resolution: Literal[1280, 1920, 2048, 3840] = 3840
     samples: Literal[2, 16, 64] | None = None
+    denoise: bool = False
     originalLighting: bool = False
     position: Vec
     rotation: tuple[float, float, float, float]

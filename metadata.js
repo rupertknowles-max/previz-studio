@@ -38,6 +38,7 @@ export function shotParams(subject, view, ratio, config, light) {
     ...light,
     resolution: config.resolution,
     samples: config.samples,
+    denoise: config.denoise,
     originalLighting: config.original,
   }
   if (!$('#saveMetadata').checked) return params

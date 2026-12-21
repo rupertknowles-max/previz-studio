@@ -104,7 +104,13 @@ def main():
     render.engine = "CYCLES"
     configure_device(scene, job)
     scene.cycles.samples = shot["samples"]
-    scene.cycles.use_denoising = False
+    scene.cycles.use_denoising = shot.get("denoise", False)
+    if scene.cycles.use_denoising:
+        scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        if scene.cycles.device == "CPU" and hasattr(scene.cycles, "denoising_use_gpu"):
+            scene.cycles.denoising_use_gpu = False
+        for layer in scene.view_layers:
+            layer.cycles.use_denoising = True
     scene.cycles.time_limit = 0
     render.use_border = render.use_compositing = render.use_sequencer = False
     render.use_multiview = False

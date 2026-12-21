@@ -61,6 +61,12 @@ class BatchTest(unittest.TestCase):
             self.assertEqual(params["samples"], 2)
             self.assertTrue(params["originalLighting"])
 
+    def test_denoise_is_opt_in(self):
+        for shot, enabled in [(self.shot, False), (self.shot.model_copy(update={"denoise": True}), True)]:
+            server.prepare_shot(self.root, shot)
+            params = json.loads((self.root / "shot.json").read_text())
+            self.assertIs(params["denoise"], enabled)
+
     def test_preview_batch_files(self):
         import asyncio
         from base64 import b64decode
@@ -126,7 +132,7 @@ class BatchTest(unittest.TestCase):
             image.write_bytes(b"complete")
 
         shots = [self.shot, self.shot.model_copy(update={"number": 2})]
-        with patch.object(server, "blender", simulate), patch("server.importlib.util.find_spec", return_value=None):
+        with patch.object(server, "blender", simulate):
             key = server.batch("scene", shots)["id"]
             server.worker.submit(lambda: None).result(timeout=5)
         result = server.progress(key)

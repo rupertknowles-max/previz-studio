@@ -83,6 +83,8 @@ Open **Project → Render settings** in any scene. Desert House and GLB files de
 | Depth | Linear camera depth, white near the camera and black at the selected distance in Blender units. Keep the limit consistent across takes. |
 | Cycles | Blender rendering of the source scene. Draft uses 2 samples, Standard 16 and High 64. |
 
+With **Cycles** selected, enable **Denoise** below Quality to reduce grain using Blender’s built-in Open Image Denoise. It defaults to off and is remembered per scene for both individual and batch renders. No extra Python packages are needed.
+
 The local app saves every render in a numbered subfolder for the model. For example, rendering `Courtyard.blend` creates `Renders/Courtyard/001/Courtyard-001-viewport.png`. A subsequent batch might produce `Renders/Courtyard/002/Courtyard-002-Camera-01-clay.png` and `Courtyard-002-Camera-02-clay.png`. Models with the same cleaned filename share a sequence. Existing folders are left in place.
 
 **Project → Render settings → Save metadata** is on by default and remembered per scene. Each PNG gets a matching JSON file and an identical embedded copy under the PNG text key `PreViz Studio`. These include the source filename, camera pose, lens, field of view, framing, lighting and applicable colour and render settings. Turn this off before rendering if you don’t want to share those details with the image. The standalone browser version uses downloads for the PNG and optional JSON. Folder creation and embedding require the local service.
@@ -115,6 +117,6 @@ Cycles reopens the stored original for each shot and changes settings only in me
 
 On macOS, Cycles automatically selects a Metal GPU when available. Otherwise it uses the CPU. If a Metal render fails, the app retries the shot once in a fresh Blender process on the CPU and uses the CPU for the remaining cameras in that batch. A new render or batch tries Metal again. The progress display identifies the device, and metadata records it in `render.device` as `METAL` or `CPU`.
 
-Each Blender invocation has a one-hour timeout. API clients that omit quality use the SAMPLES environment variable, defaulting to 16. The Linux x86-64 requirements include a separate Open Image Denoise pass. Other hosts get the raw Cycles PNG unless the optional Python oidn package is available. The service processes trusted local jobs only and has no shared accounts, permanent render history or remote GPU queue.
+Each Blender invocation has a one-hour timeout. API clients that omit quality use the SAMPLES environment variable, defaulting to 16. The service processes trusted local jobs only and has no shared accounts, permanent render history or remote GPU queue.
 
 To rebuild the example scene, run `blender -b --python-exit-code 1 -P scripts/courtyard.py -- samples/Courtyard.blend`.

@@ -113,6 +113,7 @@ function options() {
     style,
     resolution: +$('#resolution').value,
     samples: +$('#quality').value,
+    denoise: $('#denoise').checked,
     original: $('#lightingMode').value === 'original',
     exposure: +$('#exposure').value,
     contrast: +$('#contrast').value / 100,
@@ -146,7 +147,7 @@ function updateOptions() {
     ' · ' +
     resolutionName() +
     ' · Edit'
-  $('#qualityRow').hidden = !cycles
+  $('#qualityRow').hidden = $('#denoiseRow').hidden = !cycles
   $('#guidesRow').hidden = !enableAllPreviews || !blender || cycles
   $('#depthControls').hidden = style !== 'depth' && !all
   $('#look').hidden = !all && ['depth', 'flat'].includes(style)
