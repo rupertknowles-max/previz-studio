@@ -1,4 +1,7 @@
 import * as T from 'three'
+import { verticalFov } from '../src/camera/projection.js'
+import { dimensions, shotParams } from '../src/rendering/metadata.js'
+import { createStudio } from '../src/state.js'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -11,16 +14,14 @@ for (const [ratio, lens] of [
   [1, 24],
   [9 / 16, 85],
 ]) {
-  const size = [
-    Math.round(3840 * Math.min(1, ratio)),
-    Math.round(3840 / Math.max(1, ratio)),
-  ]
+  const size = dimensions(3840, ratio)
   const camera = new T.PerspectiveCamera(
-    T.MathUtils.radToDeg(2 * Math.atan(18 / (lens * ratio))),
+    verticalFov(lens, ratio),
     ratio,
     0.035,
     850,
   )
+  camera.rotation.order = 'YXZ'
   const model = new T.Group()
   model.position.set(-1.3, 0.4, -2.1)
   model.scale.setScalar(0.4)
@@ -37,12 +38,22 @@ for (const [ratio, lens] of [
       model.worldToLocal(p)
       points.push({ xyz: [p.x, -p.z, p.y], uv: [(u + 1) / 2, (v + 1) / 2] })
     }
+  const state = createStudio(camera, model)
+  state.lens = lens
+  state.aspect = ratio + ':1'
+  const params = shotParams(
+    model,
+    state.view(),
+    ratio,
+    { saveMetadata: false },
+    {},
+  )
   cases.push({
     size,
-    lens,
-    scale: model.scale.x,
-    position: model.worldToLocal(camera.position.clone()).toArray(),
-    rotation: camera.quaternion.toArray(),
+    lens: params.lens,
+    scale: params.scale,
+    position: params.position,
+    rotation: params.rotation,
     points,
   })
 }

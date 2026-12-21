@@ -1,5 +1,5 @@
 import { MathUtils } from 'three'
-import { defaultName } from './metadata.js'
+import { defaultName } from '../rendering/metadata.js'
 
 let connection
 function database() {

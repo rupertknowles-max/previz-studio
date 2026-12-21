@@ -122,7 +122,7 @@ test('equivalent orientations keep the selected shot and metadata after reload',
   await p.evaluate(() => {
     const el = document.querySelector('#resolution')
     el.value = '1280'
-    el.dispatchEvent(new Event('change', { bubbles: true }))
+    el.dispatchEvent(new Event('input', { bubbles: true }))
   })
   await reload(p)
   await p.waitForSelector('.recall[aria-current=true]')
@@ -131,10 +131,16 @@ test('equivalent orientations keep the selected shot and metadata after reload',
     await p.locator('.recall[aria-current=true]').getAttribute('title'),
     'Turn',
   )
+  await p.click('#grid')
+  const enabled = (await p.getAttribute('#grid', 'aria-pressed')) === 'true'
   const submitted = p.waitForRequest(origin + 'api/guides')
   await p.click('#render')
   const plan = (await submitted).postDataJSON()
-  const camera = plan.frames['1-viewport'].camera
+  const frame = plan.frames['1-viewport']
+  assert.equal(frame.composition.viewportOverlays.enabled, enabled)
+  assert.equal(frame.render.longEdge, 1280)
+  assert.equal(frame.lighting.timeOfDay, await p.textContent('output'))
+  const camera = frame.camera
   assert.equal(plan.cameraNames[1], 'Turn')
   assert.equal(camera.notes, 'Hold for two beats')
   assert.equal(camera.name, 'Turn')

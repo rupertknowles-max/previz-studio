@@ -27,7 +27,16 @@ function restore(el, saved) {
   } else if (Number.isFinite(Number(saved))) el.value = saved
 }
 
-export function preferences({ refresh, getPose, restorePose, warn }) {
+// Read controls at the UI boundary. Renderers and project files share these values.
+export function syncSettings(state) {
+  state.fields = Object.fromEntries(controls.map((el) => [el.id, value(el)]))
+  state.viewer = {
+    enabled: !$('#matte').hidden,
+    ...Object.fromEntries(viewerControls.map((el) => [el.id, value(el)])),
+  }
+}
+
+export function preferences({ state, refresh, restorePose, warn }) {
   const layoutKey = 'stillframe.adjust.layout.v1'
   const layout = read(layoutKey)
   let key,
@@ -58,10 +67,8 @@ export function preferences({ refresh, getPose, restorePose, warn }) {
     saveLayout()
   }
   function viewerSnapshot() {
-    return {
-      enabled: !$('#matte').hidden,
-      ...Object.fromEntries(viewerControls.map((el) => [el.id, value(el)])),
-    }
+    syncSettings(state)
+    return state.viewer
   }
   function saveViewer() {
     write(viewerKey, viewerSnapshot())
@@ -73,10 +80,8 @@ export function preferences({ refresh, getPose, restorePose, warn }) {
     refresh()
   }
   function snapshot() {
-    return {
-      fields: Object.fromEntries(controls.map((el) => [el.id, value(el)])),
-      pose: getPose(),
-    }
+    syncSettings(state)
+    return { fields: state.fields, pose: state.pose() }
   }
   function save() {
     clearTimeout(timer)

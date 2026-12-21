@@ -1,8 +1,6 @@
 import * as T from 'three'
-import { version } from './package.json'
-import { environment } from './settings.js'
+import pkg from '../../package.json' with { type: 'json' }
 
-const $ = (selector) => document.querySelector(selector)
 const degrees = T.MathUtils.radToDeg
 const zUp = ([x, y, z]) => [x, -z, y]
 
@@ -48,7 +46,7 @@ export function shotParams(subject, view, ratio, config, light) {
     denoise: config.denoise,
     originalLighting: config.original,
   }
-  if (!$('#saveMetadata').checked) return params
+  if (!config.saveMetadata) return params
 
   const matrix = new T.Matrix4()
     .makeRotationX(Math.PI / 2)
@@ -62,7 +60,7 @@ export function shotParams(subject, view, ratio, config, light) {
   params.metadata = {
     schemaVersion: 1,
     application: 'PreViz Studio',
-    version,
+    version: pkg.version,
     id: crypto.randomUUID?.() ?? T.MathUtils.generateUUID(),
     submittedAt: new Date().toISOString(),
     source: { name: modelName, sha256: subject.fingerprint ?? null },
@@ -88,11 +86,11 @@ export function shotParams(subject, view, ratio, config, light) {
       width,
       height,
       viewportOverlays: {
-        enabled: !$('#matte').hidden,
-        guide: $('#guide').value,
-        frameMask: $('#mask').value,
-        safeAreas: $('#safe').checked,
-        viewfinder: $('#finder').checked,
+        enabled: config.viewer.enabled,
+        guide: config.viewer.guide,
+        frameMask: config.viewer.mask,
+        safeAreas: config.viewer.safe,
+        viewfinder: config.viewer.finder,
       },
     },
     lighting: !lit
@@ -101,8 +99,8 @@ export function shotParams(subject, view, ratio, config, light) {
         ? { mode: 'Blender scene' }
         : {
             mode: 'PreViz Studio',
-            timeOfDay: $('output').value,
-            ...environment(),
+            timeOfDay: config.timeOfDay,
+            ...config.environment,
             sunDirectionXYZ: zUp(light.direction),
             energy: light.energy,
             sunColor: light.sunColor,
@@ -124,7 +122,7 @@ export function shotParams(subject, view, ratio, config, light) {
       ...(cycles
         ? {
             samples: config.samples,
-            quality: $('#quality').selectedOptions[0].text.split(' ·')[0],
+            quality: config.quality,
           }
         : {}),
       ...(config.style === 'depth' ? { depthLimit: config.range } : {}),

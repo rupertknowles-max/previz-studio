@@ -1,5 +1,5 @@
-import { cameraLibrary } from './cameras.js'
-import { request } from './bridge.js'
+import { cameraLibrary } from '../camera/storage.js'
+import { request } from '../bridge.js'
 
 const $ = (selector) => document.querySelector(selector)
 const local = ['127.0.0.1', 'localhost'].includes(location.hostname)
@@ -129,7 +129,9 @@ export function projectFiles({
       settings: prefs.project(),
       cameras: {
         next: library.next,
-        views: library.views.map(({ scene, revision, ...view }) => view),
+        views: library.views.map(({ id, number, name, notes, position, rotation, lens, aspect, image }) => ({
+          id, number, name, notes, position, rotation, lens, aspect, image,
+        })),
       },
     })
   }

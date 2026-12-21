@@ -125,6 +125,19 @@ blender --background --disable-autoexec set.blend --python-exit-code 1 --python 
 
 In PreViz Studio, click **Desert House → Open GLB…** and select the export. Files stay in the browser. The script exports visible geometry and compatible materials without animation, lights or cameras. Bake procedural materials to textures first. The viewer centers the imported set, scales its largest dimension to 12 units and uses a neutral background with adjustable lighting. If you export lights separately into your GLB, those lights can also affect the result.
 
+## Frontend organisation
+
+`main.js` creates the viewport, connects the panels and starts the redraw loop. Each viewport gets one state object from `src/state.js`. The UI synchronises project and viewer controls into this object. Rendering, metadata and project snapshots use the same camera and settings.
+
+| Module | Responsibility |
+| --- | --- |
+| `src/camera/` | Navigation, numeric inputs, projection, saved views and transactional storage |
+| `src/scene/` | Model loading and release, demo geometry and sky |
+| `src/rendering/` | Live previews, exports, batch submission and metadata |
+| `src/projects/` | Project file validation, recovery and recent models |
+| `src/ui/` | Toolbar, viewer guides, panel preferences and feedback |
+| `src/bridge.js` | Local service requests and job polling |
+
 ## Camera regression tests
 
 After `npm ci`, run `npx playwright install chromium --only-shell` once, then `npm run test:cameras`. This builds the app and runs isolated Chromium tests for storage migration, tab conflicts, failed saves, session restore and render metadata. The tests intercept render requests and use temporary browser profiles.
