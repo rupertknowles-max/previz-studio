@@ -67,6 +67,7 @@ export function shotParams(subject, view, ratio, config, light) {
     submittedAt: new Date().toISOString(),
     source: { name: modelName, sha256: subject.fingerprint ?? null },
     camera: {
+      id: view.id ?? null,
       number: view.number ?? null,
       name: cameraName,
       notes: view.notes ?? '',

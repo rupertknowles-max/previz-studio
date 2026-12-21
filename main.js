@@ -1,3 +1,4 @@
+import { cameraLibrary, CameraConflict } from './cameras.js'
 import { defaultName, dimensions, fingerprint, shotParams } from './metadata.js'
 import './style.css'
 import { preferences, summaries } from './preferences.js'
@@ -408,29 +409,101 @@ scrubPresets(
 
 const sidebar = $('#shots'),
   list = $('#list')
-const libraries = new Map()
-let library, storageKey, selectedCamera
-function openLibrary(id) {
-  storageKey = 'stillframe.cameras.v1:' + id
-  if (!libraries.has(storageKey)) {
-    let data
-    try {
-      data = JSON.parse(localStorage.getItem(storageKey))
-    } catch {}
-    libraries.set(storageKey, data ?? { next: 1, views: [] })
-  }
-  library = libraries.get(storageKey)
-  showViews()
-}
-function persist() {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(library))
-  } catch {
-    notify(
-      'Browser storage unavailable or full. Changes will only last in this tab.',
+let library = { views: [] },
+  sceneKey,
+  selectedCamera
+const changes =
+  typeof BroadcastChannel === 'function'
+    ? new BroadcastChannel('previz.cameras')
+    : null
+
+function displayLibrary(data) {
+  const unchanged =
+    library.next === data.next &&
+    library.views.length === data.views.length &&
+    library.views.every(
+      (view, i) =>
+        view.id === data.views[i].id &&
+        view.revision === data.views[i].revision,
     )
+  library = data
+  // Older session preferences selected the camera by its sequence number.
+  if (typeof selectedCamera === 'number')
+    selectedCamera = library.views.find((v) => v.number === selectedCamera)?.id
+  $('#cameraWarning').hidden = true
+  $('#save').disabled = $('#scene').disabled
+  if (unchanged) {
+    $('#empty').hidden = library.views.length > 0
+    markCurrent()
+  } else showViews()
+}
+
+async function refreshLibrary() {
+  const scene = sceneKey
+  if (!scene) return
+  try {
+    const data = await cameraLibrary(scene)
+    if (scene === sceneKey) displayLibrary(data)
+  } catch (error) {
+    if (scene !== sceneKey) return
+    console.error(error)
+    $('#cameraWarning').hidden = false
+    $('#save').disabled = true
+    $('#empty').hidden = true
+    notify('Could not load saved cameras. Open Cameras to retry.')
   }
+}
+
+function openLibrary(id) {
+  sceneKey = id
+  library = { views: [] }
   showViews()
+  return refreshLibrary()
+}
+$('#retryCameras').onclick = refreshLibrary
+if (changes)
+  changes.onmessage = ({ data }) => {
+    if (data === sceneKey) refreshLibrary()
+  }
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refreshLibrary()
+})
+
+async function commitCamera(dialog, type, view) {
+  const form = dialog.querySelector('form')
+  const message = form.querySelector('.cameraError')
+  const scene = sceneKey
+  form.inert = true
+  dialog.oncancel = (event) => event.preventDefault()
+  message.textContent = ''
+  let result
+  try {
+    result = await cameraLibrary(scene, { type, view })
+  } catch (error) {
+    if (error instanceof CameraConflict) {
+      message.textContent = error.message
+      await refreshLibrary()
+    } else {
+      console.error(error)
+      message.textContent =
+        'Changes were not saved. Check browser storage and try again.'
+    }
+    return
+  } finally {
+    form.inert = false
+    dialog.oncancel = null
+  }
+  if (result.saved) selectedCamera = result.saved.id
+  if (type === 'delete' && selectedCamera === view.id)
+    selectedCamera = undefined
+  displayLibrary(result)
+  if (type !== 'edit') prefs.save()
+  dialog.close()
+  changes?.postMessage(scene)
+  if (type === 'create') {
+    list.scrollTop = 0
+    toggleSidebar(true)
+  }
 }
 const panelKey = 'stillframe.panel.v1'
 function rememberPanel() {
@@ -483,6 +556,7 @@ for (const dialog of [editor, deletion]) {
 }
 
 function editCamera(view, creating = false) {
+  editor.querySelector('.cameraError').textContent = ''
   const name = $('#cameraName')
   const notes = $('#cameraNotes')
   $('#cameraEditorTitle').textContent = creating
@@ -516,20 +590,13 @@ function editCamera(view, creating = false) {
     event.preventDefault()
     const validName = validateName()
     if (!validName) return
-    view.name = validName
-    view.notes = notes.value
-    if (creating) {
-      selectedCamera = view.number
-      library.next++
-      library.views.unshift(view)
-      prefs.schedule()
-    }
-    editor.close()
-    persist()
-    if (creating) {
-      list.scrollTop = 0
-      toggleSidebar(true)
-    }
+    // Another tab can allocate the suggested number while this dialog is open.
+    const automatic = creating && validName === defaultName(view.number)
+    commitCamera(editor, creating ? 'create' : 'edit', {
+      ...view,
+      name: automatic ? null : validName,
+      notes: notes.value,
+    })
   }
   editor.showModal()
   if (creating) name.select()
@@ -552,39 +619,38 @@ $('#save').onclick = () => {
 }
 
 function confirmDelete(view, name) {
+  deletion.querySelector('.cameraError').textContent = ''
   $('#deleteMessage').textContent =
     'Delete “' + name + '” and its notes? Saved renders will be kept.'
   deletion.querySelector('form').onsubmit = (event) => {
     event.preventDefault()
-    deletion.close()
-    if (selectedCamera === view.number) selectedCamera = undefined
-    library.views = library.views.filter((item) => item !== view)
-    persist()
+    commitCamera(deletion, 'delete', view)
   }
   deletion.showModal()
 }
 
-function matchesView(v, pos, rot, aspect) {
-  return (
-    v.lens === lens &&
-    v.aspect === aspect &&
-    pos.every((x, k) => Math.abs(v.position[k] - x) < 1e-9) &&
-    rot.every((x, k) =>
-      k === 3 ? v.rotation[k] === x : Math.abs(v.rotation[k] - x) < 1e-9,
+const savedAngles = new T.Euler()
+const savedOrientation = new T.Quaternion()
+function currentCamera() {
+  // Equivalent Euler angles can differ by a full turn after session restore.
+  // Both signs of a unit quaternion represent the same orientation.
+  function matches(v) {
+    if (v.lens !== lens || v.aspect !== aspectLabel()) return false
+    if (
+      v.position.some(
+        (x, i) => Math.abs(camera.position.getComponent(i) - x) >= 1e-9,
+      )
     )
-  )
-}
-function currentCamera(pos, rot, aspect) {
-  const selected = library.views.find((v) => v.number === selectedCamera)
-  if (selected && matchesView(selected, pos, rot, aspect)) return selected
-  return library.views.find((v) => matchesView(v, pos, rot, aspect))
+      return false
+    savedOrientation.setFromEuler(savedAngles.fromArray(v.rotation))
+    return 1 - Math.abs(camera.quaternion.dot(savedOrientation)) < 1e-12
+  }
+  const selected = library.views.find((v) => v.id === selectedCamera)
+  if (selected && matches(selected)) return selected
+  return library.views.find(matches)
 }
 function markCurrent() {
-  const current = currentCamera(
-    camera.position.toArray(),
-    camera.rotation.toArray(),
-    aspectLabel(),
-  )
+  const current = currentCamera()
   for (const [i, v] of library.views.entries()) {
     const match = v === current
     const button = list.children[i].firstElementChild
@@ -612,17 +678,20 @@ function showViews() {
     edit.append(createElement(StickyNote))
     edit.classList.toggle('hasNotes', Boolean(view.notes?.trim()))
     edit.ariaLabel = edit.title = 'Edit name and notes for ' + name
+    edit.disabled = $('#scene').disabled
     edit.onclick = () => editCamera(view)
     row.querySelector('.recall').onclick = () => {
-      selectedCamera = view.number
+      selectedCamera = view.id
       camera.position.fromArray(view.position)
       camera.rotation.fromArray(view.rotation)
       setFraming(view.lens, view.aspect)
+      prefs.save()
       if (matchMedia('(max-width:800px)').matches) toggleSidebar(false)
     }
     const remove = row.querySelector('.remove')
     remove.replaceChildren(createElement(Trash2))
     remove.ariaLabel = remove.title = 'Delete ' + name
+    remove.disabled = $('#scene').disabled
     remove.onclick = () => confirmDelete(view, name)
     list.append(row)
   }
@@ -677,7 +746,6 @@ function sceneDefaults(id, demo = false) {
   })
   inspector.scrollTop = 0
 }
-openLibrary('house')
 sceneDefaults('house')
 function releaseScene(id) {
   if (id)
@@ -690,7 +758,6 @@ window.addEventListener('pagehide', (event) => {
 function switchSet(obj, name, id = 'house', demo = false) {
   const old = subject
   prefs.save()
-  openLibrary(id)
   const sky = scene.getObjectByName('Desert sky')
   sky.visible = obj === house || !!obj.sourceId
   sky.material.uniforms.desert.value = obj === house
@@ -702,6 +769,7 @@ function switchSet(obj, name, id = 'house', demo = false) {
   preview.clear()
   $('#batchInfo').textContent = 'Saves PNGs to the project’s Renders folder.'
   sceneDefaults(id, demo)
+  const ready = openLibrary(id)
   $('#name').textContent = name
   if (old !== house && old !== obj) {
     releaseScene(old.sourceId)
@@ -713,6 +781,7 @@ function switchSet(obj, name, id = 'house', demo = false) {
       }
     })
   }
+  return ready
 }
 function progress(text) {
   $('#progress').hidden = !text
@@ -733,6 +802,7 @@ function rememberScene(id) {
 async function resumeScene() {
   setBusy(true)
   try {
+    await openLibrary('house')
     const panel = localStorage.getItem(panelKey)
     if (panel === 'adjust') toggleSettings(true)
     if (panel === 'cameras') toggleSidebar(true)
@@ -842,9 +912,11 @@ popup(
   '#scene',
   ['Desert House', 'Courtyard · Blender', 'Open .blend…', 'Open GLB…'],
   () => $('#name').textContent,
-  (s) => {
+  async (s) => {
     if (s === 'Desert House') {
-      switchSet(house, s)
+      setBusy(true)
+      await switchSet(house, s)
+      setBusy(false)
       rememberScene('house')
     } else if (s === 'Courtyard · Blender') loadSet()
     else {
@@ -896,7 +968,7 @@ async function loadSet(file, handle, previous, restoring = false) {
       obj.shot = source.camera
       setupSet(obj, source.camera || {})
     }
-    switchSet(
+    await switchSet(
       obj,
       file?.name ?? 'Courtyard · Blender',
       source
@@ -1114,6 +1186,7 @@ function setBusy(busy) {
     '#inspector input, #inspector select, .resetSection, #ratio, #hour, #marks button, #save, .editNotes, .remove',
   ))
     el.disabled = busy
+  $('#save').disabled = busy || !library.next || !$('#cameraWarning').hidden
   updateBatch()
 }
 
@@ -1336,7 +1409,7 @@ $('#render').onclick = async () => {
       lens,
       aspect: aspectLabel(),
     }
-    const saved = currentCamera(view.position, view.rotation, view.aspect)
+    const saved = currentCamera()
     const params = shot(saved ?? view, config)
     if (config.style === 'cycles') return await renderCycles(params)
     await savePreview(await capture(view, config), params, config.style)

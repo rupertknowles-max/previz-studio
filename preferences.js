@@ -33,9 +33,14 @@ export function preferences({ refresh, getPose, restorePose, warn }) {
   let key,
     timer,
     warned = false
+  // An idle tab closing must not overwrite a newer selection from another tab.
+  let lastPoseSettings
   function write(name, data) {
     try {
-      localStorage.setItem(name, JSON.stringify(data))
+      const serialized = JSON.stringify(data)
+      if (name === key && lastPoseSettings === serialized) return
+      localStorage.setItem(name, serialized)
+      if (name === key) lastPoseSettings = serialized
     } catch {
       if (!warned) warn('Settings could not be saved in this browser.')
       warned = true
@@ -106,6 +111,7 @@ export function preferences({ refresh, getPose, restorePose, warn }) {
   }
   function load(id, sceneDefaults) {
     key = 'stillframe.adjust.v1:' + id
+    lastPoseSettings = undefined
     Object.assign(defaults, sceneDefaults)
     const { fields, pose } = read(key)
     for (const el of controls) {

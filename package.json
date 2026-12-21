@@ -7,7 +7,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node tests/projection.js",
-    "start": "npm run build && python server.py"
+    "start": "npm run build && python server.py",
+    "test:cameras": "npm run build && node --test tests/cameras.js"
   },
   "repository": {
     "type": "git",
@@ -27,6 +28,7 @@
     "three": "^0.180.0"
   },
   "devDependencies": {
+    "playwright": "^1.62.1",
     "vite": "^8.4.4",
     "vite-plugin-singlefile": "^2.3.4"
   }

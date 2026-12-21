@@ -261,6 +261,10 @@
         <button id="save" title="Save current view (V)">
           <i data-lucide="plus"></i>Save current view<kbd>V</kbd>
         </button>
+        <div id="cameraWarning" class="cameraError" role="alert" hidden>
+          Could not load saved cameras. Check browser storage.
+          <button id="retryCameras">Retry</button>
+        </div>
         <div id="list"></div>
         <div id="empty">
           Save a view to return to its angle, lens and aspect ratio.
@@ -455,6 +459,7 @@
           rows="5"
           placeholder="Add notes about this shot…"
         ></textarea>
+        <div role="alert" class="cameraError"></div>
         <div class="dialogActions">
           <button type="button" class="cancel">Cancel</button>
           <button type="submit" id="saveCamera">Save view</button>
@@ -470,6 +475,7 @@
       <form method="dialog">
         <h2 id="deleteTitle">Confirm delete</h2>
         <p id="deleteMessage"></p>
+        <div role="alert" class="cameraError"></div>
         <div class="dialogActions">
           <button type="button" class="cancel" autofocus>Cancel</button>
           <button type="submit" id="confirmDelete">Delete</button>

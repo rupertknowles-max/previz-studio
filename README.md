@@ -71,7 +71,11 @@ Use ← and → to turn in place and ↑ and ↓ to tilt. Tap for half a degree 
 
 Press **V** or click **Save current view**. Keep the suggested name (such as Camera 01) or enter your own, add optional notes, and click **Save view**. The note icon edits the name and notes without changing the framing. It turns orange when a camera has notes. Names allow up to 40 characters using letters, numbers, spaces, hyphens and underscores. Blank names revert to the numbered default. Batch order always uses the original camera number. Press C or select **Cameras** to open or close the sidebar. Select a thumbnail to restore the camera position, orientation, focal length and aspect ratio. The current time of day stays in place. The trash button asks for confirmation before removing a camera and its notes. Saved renders are kept.
 
-Cameras and thumbnails are stored locally in this browser per scene. To retrieve cameras for an imported GLB, reopen the same file with its original filename, size and modification date. Clearing site data removes saved views.
+Cameras, notes and thumbnails are stored in IndexedDB per scene in this browser. Refresh all open tabs after updating. When you first open each scene, PreViz Studio copies its older camera library into IndexedDB and removes the old browser entry only after a successful commit. Camera numbering continues from the previous library. If migration fails, check available browser storage and use **Cameras → Retry**.
+
+Each camera has a stable ID, included in render metadata as `camera.id`. Tabs in the same browser profile at the same address share updates. The number in the save dialog is provisional until you save. If another tab edited or deleted a view, a stale edit or deletion is blocked. Copy any draft notes before closing a conflict warning. If a save fails due to storage, the dialog stays open so you can retry.
+
+To retrieve cameras for an imported GLB, reopen the same file with its original filename, size and modification date. Clearing site data removes saved views.
 
 ## Composition guides and batch renders
 
@@ -112,6 +116,10 @@ blender --background --disable-autoexec set.blend --python-exit-code 1 --python 
 ```
 
 In PreViz Studio, click **Desert House → Open GLB…** and select the export. Files stay in the browser. The script exports visible geometry and compatible materials without animation, lights or cameras. Bake procedural materials to textures first. The viewer centers the imported set, scales its largest dimension to 12 units and uses a neutral background with adjustable lighting. If you export lights separately into your GLB, those lights can also affect the result.
+
+## Camera regression tests
+
+After `npm ci`, run `npx playwright install chromium --only-shell` once, then `npm run test:cameras`. This builds the app and runs isolated Chromium tests for storage migration, tab conflicts, failed saves, session restore and render metadata. The tests intercept render requests and use temporary browser profiles.
 
 ## How rendering works
 

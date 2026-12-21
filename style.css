@@ -1230,3 +1230,12 @@ button:disabled {
 #saveCamera:disabled {
   cursor: not-allowed;
 }
+
+.cameraError {
+  color: #ff8979;
+  font-size: 13px;
+  line-height: 1.5;
+}
+#retryCameras {
+  text-decoration: underline;
+}
