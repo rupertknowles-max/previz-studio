@@ -1,3 +1,4 @@
+import { dimensions, fingerprint, shotParams } from './metadata.js'
 import './style.css'
 import { preferences, summaries } from './preferences.js'
 import {
@@ -439,16 +440,20 @@ $('#save').onclick = () => {
   list.scrollTop = 0
   toggleSidebar(true)
 }
+function matchesView(v, pos, rot, aspect) {
+  return (
+    v.lens === lens &&
+    v.aspect === aspect &&
+    pos.every((x, k) => v.position[k] === x) &&
+    rot.every((x, k) => v.rotation[k] === x)
+  )
+}
 function markCurrent() {
   const pos = camera.position.toArray(),
     rot = camera.rotation.toArray(),
     aspect = aspectLabel()
   for (const [i, v] of library.views.entries()) {
-    const match =
-      v.lens === lens &&
-      v.aspect === aspect &&
-      pos.every((x, k) => v.position[k] === x) &&
-      rot.every((x, k) => v.rotation[k] === x)
+    const match = matchesView(v, pos, rot, aspect)
     const button = list.children[i].firstElementChild
     if (button.ariaCurrent !== String(match)) button.ariaCurrent = String(match)
   }
@@ -726,6 +731,8 @@ async function loadSet(file, handle, previous, restoring = false) {
       if (o.isMesh) o.castShadow = o.receiveShadow = true
     })
     obj.updateMatrix()
+    obj.modelName = file?.name ?? 'Courtyard.blend'
+    obj.fingerprint = source?.key ?? (await fingerprint(buffer))
     if (source) {
       obj.sourceId = source.id
       obj.shot = source.camera
@@ -953,18 +960,31 @@ function setBusy(busy) {
   updateBatch()
 }
 
-function cyclesParams(position, quaternion, lens, ratio) {
-  return {
-    position: subject.worldToLocal(position.clone()).toArray(),
-    rotation: quaternion.toArray(),
-    lens,
-    ratio,
-    scale: subject.scale.x,
-    ...lightingState,
-    resolution: options().resolution,
-    samples: options().samples,
-    originalLighting: options().original,
+function shot(view, config) {
+  return shotParams(
+    subject,
+    view,
+    aspectRatio(view.aspect),
+    config,
+    lightingState,
+  )
+}
+
+function startPreviews(views, styles, config) {
+  const frames = {}
+  for (const view of views) {
+    for (const style of styles) {
+      frames[view.number + '-' + style] =
+        shot(view, {
+          ...config,
+          style,
+        }).metadata ?? null
+    }
   }
+  return request(
+    '/api/guides',
+    JSON.stringify({ modelName: subject.modelName, frames }),
+  )
 }
 
 // Use a separate camera so navigation and saved views stay untouched.
@@ -978,8 +998,7 @@ function capture(view, config) {
   )
   shot.position.fromArray(view.position)
   shot.rotation.fromArray(view.rotation)
-  const w = Math.round(config.resolution * Math.min(1, aspect))
-  const h = Math.round(config.resolution / Math.max(1, aspect))
+  const [w, h] = dimensions(config.resolution, aspect)
   try {
     renderer.setSize(w, h, false)
     preview.draw(subject, shot, config)
@@ -998,7 +1017,7 @@ async function batchPreviews(info) {
     : [config.style]
   const total = views.length * styles.length
   info.textContent = 'Keep this tab open until the batch finishes.'
-  const { id, output } = await request('/api/guides/' + subject.sourceId, '{}')
+  const { id, output } = await startPreviews(views, styles, config)
   let saved = 0
   const failed = []
   for (const view of views) {
@@ -1032,14 +1051,10 @@ async function batchPreviews(info) {
   return { total, failed, output }
 }
 async function batchCycles(info) {
+  const config = options()
   const shots = library.views.map((view) => ({
     number: view.number,
-    ...cyclesParams(
-      new T.Vector3().fromArray(view.position),
-      new T.Quaternion().setFromEuler(new T.Euler().fromArray(view.rotation)),
-      view.lens,
-      aspectRatio(view.aspect),
-    ),
+    ...shot(view, config),
   }))
   info.textContent = 'Rendering saved cameras in number order…'
   progress('Sending cameras to Blender')
@@ -1070,8 +1085,7 @@ $('#batch').onclick = async () => {
   }
 }
 
-async function renderCycles(filename) {
-  const params = cyclesParams(camera.position, camera.quaternion, lens, ratio)
+async function renderCycles(params) {
   progress('Sending camera to Blender')
   const result = await job(
     '/api/render/' + subject.sourceId,
@@ -1081,23 +1095,45 @@ async function renderCycles(filename) {
   $('#still').src = result.url
   await $('#still').decode()
   $('#download').href = result.url
-  $('#download').download = filename
+  $('#download').download = result.filename
   $('#details').textContent =
-    result.size.join(' × ') + ' · ' + params.lens + ' mm'
+    result.size.join(' × ') +
+    ' · ' +
+    params.lens +
+    ' mm · Saved to ' +
+    renderPath(result.output)
   $('dialog[open]')?.close()
   $('#result').showModal()
 }
-function captureName(prefix) {
-  return (
-    prefix +
-    '-' +
-    lens +
-    'mm-' +
-    (subject.sourceId && options().original
-      ? 'scene'
-      : $('output').value.replace(':', '')) +
-    '.png'
-  )
+function renderPath(output) {
+  return output.split(/[\\/]/).slice(-3).join('/')
+}
+
+async function savePreview(blob, params, style) {
+  const { modelName, metadata } = params
+  if (['127.0.0.1', 'localhost'].includes(location.hostname)) {
+    const health = await request('/api/health').catch(() => null)
+    if (health?.exports) {
+      const { id, output } = await request(
+        '/api/guides',
+        JSON.stringify({
+          modelName,
+          frames: { ['0-' + style]: metadata ?? null },
+        }),
+      )
+      await request('/api/guides/' + id + '/0/' + style, blob)
+      notify('Saved to ' + renderPath(output))
+      return
+    }
+  }
+  const base =
+    modelName.replace(/\.(glb|blend)$/i, '') + '-' + Date.now() + '-' + style
+  download(blob, base + '.png')
+  if (metadata) {
+    const json = JSON.stringify({ ...metadata, image: base + '.png' }, null, 2)
+    download(new Blob([json], { type: 'application/json' }), base + '.json')
+  }
+  notify('Browser download · Local render folders unavailable')
 }
 
 async function png() {
@@ -1121,17 +1157,18 @@ $('#render').onclick = async () => {
   label.textContent = 'Rendering…'
   try {
     const config = options()
-    if (config.style === 'cycles')
-      return await renderCycles(captureName('PreViz Studio'))
     const view = {
       position: camera.position.toArray(),
       rotation: camera.rotation.toArray(),
       lens,
       aspect: aspectLabel(),
     }
-    const name = captureName('PreViz Studio-' + config.style)
-    download(await capture(view, config), name)
-    notify(styleName() + ' PNG captured · ' + resolutionName())
+    view.number = library.views.find((v) =>
+      matchesView(v, view.position, view.rotation, view.aspect),
+    )?.number
+    const params = shot(view, config)
+    if (config.style === 'cycles') return await renderCycles(params)
+    await savePreview(await capture(view, config), params, config.style)
   } catch (error) {
     if (!showConnectionHelp(error)) notify(error.message)
   } finally {

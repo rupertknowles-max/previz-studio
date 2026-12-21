@@ -12,13 +12,14 @@ import tempfile
 from typing import Literal
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from render_files import output_folder, save_frame
 
 ROOT = Path(__file__).resolve().parent
 scratch = tempfile.TemporaryDirectory(prefix="stillframe-")
@@ -46,7 +47,7 @@ def home():
 
 @app.get("/api/health")
 def health():
-    return {"service": "PreViz Studio", "blender": bool(shutil.which(os.getenv("BLENDER", "blender")))}
+    return {"service": "PreViz Studio", "exports": True, "blender": bool(shutil.which(os.getenv("BLENDER", "blender")))}
 
 
 def blender(folder, source, script, output):
@@ -74,7 +75,14 @@ def cycles(job, folder, source):
             cleaned.replace(folder / "still.png")
 
 
-def run(folder, source, preview):
+def save_cycles(work, output, shot, number=None):
+    metadata = shot.metadata
+    if metadata is not None:
+        metadata["colour"] = json.loads((work / "colour.json").read_text())
+    return save_frame(output, (work / "still.png").read_bytes(), "cycles", number, metadata)
+
+
+def run(folder, source, preview, shot=None):
     job = jobs[folder.name]
     try:
         if preview:
@@ -84,12 +92,18 @@ def run(folder, source, preview):
             job["url"] = f"/api/jobs/{folder.name}/preview.glb"
         else:
             cycles(job, folder, source)
-            job["url"] = f"/api/jobs/{folder.name}/still.png"
+            job["status"] = "Saving PNG"
+            output = output_folder(ROOT, shot.modelName)
+            image = save_cycles(folder, output, shot)
+            shutil.copyfile(image, folder / "still.png")
+            job.update(output=str(output), filename=image.name, url=f"/api/jobs/{folder.name}/still.png")
         job["status"] = "done"
     except Exception as exc:
         print(f"Blender job {folder}: {exc}", flush=True)
         job["error"] = ("Blender could not open the set. Check the file and Blender installation."
                         if preview else "Cycles failed. See the Blender log in the local server terminal.")
+        if job["status"] == "Saving PNG":
+            job["error"] = "Could not save the render in the project’s Renders folder."
         job["status"] = "error"
 
 
@@ -128,6 +142,8 @@ Vec = tuple[float, float, float]
 
 class Shot(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
+    modelName: str = "Scene"
+    metadata: dict | None = None
     resolution: Literal[1280, 1920, 2048, 3840] = 3840
     samples: Literal[2, 16, 64] | None = None
     originalLighting: bool = False
@@ -153,7 +169,8 @@ def scene_source(scene_id):
 
 def prepare_shot(folder, shot):
     size = [math.floor(shot.resolution * min(1, aspect) + .5) for aspect in (shot.ratio, 1/shot.ratio)]
-    params = dict(shot.model_dump(), size=size, samples=shot.samples or int(os.getenv("SAMPLES", "16")))
+    params = shot.model_dump(exclude={"metadata", "modelName"})
+    params.update(size=size, samples=shot.samples or int(os.getenv("SAMPLES", "16")))
     (folder / "shot.json").write_text(json.dumps(params))
     return size
 
@@ -164,7 +181,7 @@ def render(scene_id: str, shot: Shot):
     folder = new_job()
     size = prepare_shot(folder, shot)
     jobs[folder.name] = {"status": "Queued", "size": size}
-    worker.submit(run, folder, source, False)
+    worker.submit(run, folder, source, False, shot)
     return {"id": folder.name}
 
 
@@ -184,36 +201,43 @@ def run_batch(folder, source, shots, output):
             prepare_shot(work, shot)
             cycles(job, work, source)
             job["status"] = "Saving PNG"
-            shutil.move(work / "still.png", output / f"{name}.png")
+            save_cycles(work, output, shot, shot.number)
+            (work / "still.png").unlink()
         except Exception as exc:
             print(f"Batch render {work}: {exc}", flush=True)
             failed.append(shot.number)
     job.update(failed=failed, status="done")
 
 
-def output_folder(folder):
-    output = ROOT / "Renders" / (datetime.now().strftime("%Y-%m-%d_%H-%M-%S-") + folder.name[:6])
+def create_output(model):
     try:
-        output.mkdir(parents=True)
+        return output_folder(ROOT, model)
     except OSError:
-        raise HTTPException(500, "Cannot create the batch folder in the project’s Renders folder.")
-    return output
+        raise HTTPException(500, "Cannot create a folder in the project’s Renders folder.")
 
 
-@app.post("/api/guides/{scene_id}")
-def start_guides(scene_id: str):
-    scene_source(scene_id)
-    folder = new_job()
-    output = output_folder(folder)
-    jobs[folder.name] = {"status": "ready", "guides": str(output)}
-    return {"id": folder.name, "output": str(output)}
+class Guides(BaseModel):
+    modelName: str
+    frames: dict[str, dict | None] = Field(min_length=1)
+
+
+guide_batches = {}
+
+
+@app.post("/api/guides")
+def start_guides(plan: Guides):
+    output = create_output(plan.modelName)
+    key = uuid.uuid4().hex
+    guide_batches[key] = (output, plan.frames)
+    return {"id": key, "output": str(output)}
 
 
 @app.post("/api/guides/{batch_id}/{number}/{style}")
 async def save_guide(batch_id: str, number: int,
                      style: Literal["viewport", "clay", "flat", "depth"], request: Request):
-    output = jobs.get(batch_id, {}).get("guides")
-    if not output or not 1 <= number < 2**53:
+    key = f"{number}-{style}"
+    output, frames = guide_batches.get(batch_id, (None, {}))
+    if key not in frames or not 0 <= number < 2**53:
         raise HTTPException(404, "Unknown batch or camera.")
     data = bytearray()
     async for block in request.stream():
@@ -222,14 +246,14 @@ async def save_guide(batch_id: str, number: int,
         data.extend(block)
     if not data.startswith(b"\x89PNG\r\n\x1a\n") or not data.endswith(b"IEND\xaeB`\x82"):
         raise HTTPException(400, "Expected a PNG image.")
-    folder = Path(output) / f"Camera-{number:02d}"
     try:
-        folder.mkdir(exist_ok=True)
-        with (folder / f"{style}.png").open("xb") as file:
-            file.write(data)
+        image = save_frame(output, data, style, number, frames[key])
     except OSError:
         raise HTTPException(500, "Could not save the preview PNG.")
-    return {"saved": True}
+    frames.pop(key, None)
+    if not frames:
+        guide_batches.pop(batch_id, None)
+    return {"saved": True, "filename": image.name}
 
 
 @app.post("/api/batch/{scene_id}")
@@ -238,7 +262,7 @@ def batch(scene_id: str, shots: list[SavedShot]):
     if not shots or len({shot.number for shot in shots}) != len(shots):
         raise HTTPException(400, "Choose saved cameras with unique numbers.")
     folder = new_job()
-    output = output_folder(folder)
+    output = create_output(shots[0].modelName)
     jobs[folder.name] = {"status": "Queued", "total": len(shots), "output": str(output)}
     worker.submit(run_batch, folder, source, sorted(shots, key=lambda shot: shot.number), output)
     return {"id": folder.name}

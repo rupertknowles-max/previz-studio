@@ -44,7 +44,7 @@ class BatchTest(unittest.TestCase):
         self.assertEqual(result["failed"], [2])
         self.assertEqual(sizes, [[3840, 2160], [3840, 3840], [2160, 3840]])
         self.assertEqual(sorted(p.name for p in Path(result["output"]).iterdir()),
-                         ["Camera-01.png", "Camera-03.png"])
+                         ["Scene-001-Camera-01-cycles.png", "Scene-001-Camera-03-cycles.png"])
 
     def test_reject_empty_or_duplicate_cameras(self):
         for shots in ([], [self.shot, self.shot]):
@@ -69,9 +69,42 @@ class BatchTest(unittest.TestCase):
             async def stream(self):
                 yield b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
 
-        batch = server.start_guides("scene")
-        for style in ("viewport", "clay", "flat", "depth"):
+        styles = ("viewport", "clay", "flat", "depth")
+        batch = server.start_guides(server.Guides(
+            modelName="My Set.blend", frames={f"3-{style}": None for style in styles}))
+        for style in styles:
             asyncio.run(server.save_guide(batch["id"], 3, style, Upload()))
-            self.assertTrue((Path(batch["output"]) / "Camera-03" / f"{style}.png").is_file())
+            self.assertTrue((Path(batch["output"]) / f"My-Set-001-Camera-03-{style}.png").is_file())
         with self.assertRaises(server.HTTPException):
             asyncio.run(server.save_guide(batch["id"], 3, "depth", Upload()))
+
+    def test_folder_sequence_and_sanitization(self):
+        first = server.create_output("../My Set.BLEND")
+        self.assertEqual(first, self.root / "Renders/My-Set/001")
+        (first.parent / "009").mkdir()
+        self.assertEqual(server.create_output("My Set.blend"), first.parent / "010")
+        self.assertEqual(server.create_output("New.glb").name, "001")
+
+    def test_metadata_and_no_overwrite(self):
+        import struct
+        import zlib
+        from base64 import b64decode
+
+        png = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
+        folder = server.create_output("Garden.blend")
+        metadata = {"source": "Jardín.blend", "camera": {"lensMm": 50}}
+        image = server.save_frame(folder, png, "cycles", None, metadata)
+        data = image.read_bytes()
+        size = struct.unpack(">I", data[33:37])[0]
+        chunk = data[37:41+size]
+        self.assertEqual(struct.pack(">I", zlib.crc32(chunk)), data[41+size:45+size])
+        self.assertEqual(data[:33] + data[45+size:], png)
+        payload = image.with_suffix(".json").read_bytes()
+        self.assertEqual(chunk, b"iTXtPreViz Studio\0\0\0\0\0" + payload)
+        self.assertEqual(json.loads(payload), dict(metadata, image=image.name))
+        with self.assertRaises(FileExistsError):
+            server.save_frame(folder, png, "cycles", None, None)
+        self.assertEqual(image.read_bytes(), data)
+        plain = server.save_frame(folder, png, "flat", None, None)
+        self.assertEqual(plain.read_bytes(), png)
+        self.assertFalse(plain.with_suffix(".json").exists())

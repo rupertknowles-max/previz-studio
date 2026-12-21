@@ -90,6 +90,11 @@ def main():
     render.image_settings.color_mode = 'RGB'
     render.image_settings.color_depth = '8'
     render.filepath = str(job / "still.png")
+    view = scene.view_settings
+    (job / "colour.json").write_text(json.dumps({
+        "toneMapping": view.view_transform, "look": view.look,
+        "exposureEV": view.exposure, "gamma": view.gamma,
+    }))
     bpy.ops.render.render(write_still=True)
 
 

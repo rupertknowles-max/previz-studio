@@ -23,8 +23,8 @@ On Windows use `.venv\Scripts\activate` to activate the virtual environment. If 
 
 1. Open [PreViz Studio](http://127.0.0.1:8000) on the machine running the server.
 2. Click **Desert House → Courtyard · Blender**. The sample opens at 14:00 with a 35 mm lens.
-3. Adjust the camera, save with V and recall a thumbnail. Click **Render 1080p** to download a viewport PNG. For a Blender render, open **Adjust**, choose **Cycles** and click **Render 1080p**.
-4. When the Cycles result appears, choose **Download PNG** before closing the viewer.
+3. Adjust the camera, save with V and recall a thumbnail. Click **Render 1080p** to save a viewport PNG. For a Blender render, open **Adjust**, choose **Cycles** and click **Render 1080p**.
+4. Find the saved files in the project’s **Renders** folder. The Cycles viewer also offers **Download PNG** for an extra copy.
 
 To use your own scene, choose **File → External Data → Pack Resources** in Blender, save a copy, then choose **Open .blend…** in the scene menu. The server accepts a single file up to 512 MiB. Assets referenced by relative paths and linked libraries may be missing. Use matching viewport and render visibility and apply or realize instances as needed. An active perspective camera provides a starting pose. Lens and framing come from the app.
 
@@ -83,9 +83,11 @@ Open **Adjust → Render settings** in any scene. Desert House and GLB files def
 | Depth | Linear camera depth, white near the camera and black at the selected distance in Blender units. Keep the limit consistent across takes. |
 | Cycles | Blender rendering of the source scene. Draft uses 2 samples, Standard 16 and High 64. |
 
-Fast styles download a PNG directly. **Cycles** opens a result viewer for a single shot. Batches save one PNG per camera in the selected style.
+The local app saves every render in a numbered subfolder for the model. For example, rendering `Courtyard.blend` creates `Renders/Courtyard/001/Courtyard-001-viewport.png`. A subsequent batch might produce `Renders/Courtyard/002/Courtyard-002-Camera-01-clay.png` and `Courtyard-002-Camera-02-clay.png`. Models with the same cleaned filename share a sequence. Existing folders are left in place.
 
-Save each angle with **V**, then choose **Cameras → Render all**. Keep the tab open for preview batches and keep the server running for all batches. The cameras render in number order using their saved framing and the settings at submission. Each run creates a timestamped folder under `Renders/`. Preview PNGs go in `Camera-01/viewport.png`, `Camera-01/clay.png`, etc. Cycles uses `Camera-01.png`, `Camera-02.png` and so on. The Cameras panel shows the output path and any failures.
+**Adjust → Render settings → Save metadata** is on by default and remembered per scene. Each PNG gets a matching JSON file and an identical embedded copy under the PNG text key `PreViz Studio`. These include the source filename, camera pose, lens, field of view, framing, lighting and applicable colour and render settings. Turn this off before rendering if you don’t want to share those details with the image. The standalone browser version uses downloads for the PNG and optional JSON. Folder creation and embedding require the local service.
+
+Save each angle with **V**, then choose **Cameras → Render all**. Keep the tab open for preview batches and keep the server running for all batches. The cameras render in number order using their saved framing and the settings at submission. The Cameras panel shows the output path and any failures.
 
 ### Preview lighting and colour
 
