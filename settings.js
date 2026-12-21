@@ -21,8 +21,7 @@ export function cameraControls(camera, getSet, redraw) {
     const values = read()
     positionInputs.forEach((el, i) => {
       const formatted = values[i].toFixed(3)
-      if (document.activeElement !== el)
-        el.value = String(+formatted)
+      if (document.activeElement !== el) el.value = String(+formatted)
       if (!readout.hidden) {
         const text = formatted + (i >= 3 ? '°' : '')
         if (readings[i].textContent !== text) readings[i].textContent = text
@@ -94,6 +93,11 @@ export function overlays(ratio) {
   )
   $('#corners').hidden = $('#cross').hidden = !$('#finder').checked
   readout.hidden = !$('#showPosition').checked
+  const positionToggle = $('#positionToggle')
+  positionToggle.ariaPressed = String(!readout.hidden)
+  positionToggle.title = readout.hidden
+    ? 'Show camera position'
+    : 'Hide camera position'
   const on = guide.value !== 'off'
   if (on) lastGuide = guide.value
   $('#grid').ariaPressed = String(on)
@@ -107,6 +111,10 @@ export function setupSettings(updateLight, updateGuides) {
   for (const el of sliders) el.oninput = updateLight
   for (const el of [mask, guide, $('#safe'), $('#finder'), $('#showPosition')])
     el.onchange = updateGuides
+  $('#positionToggle').onclick = () => {
+    $('#showPosition').checked = !$('#showPosition').checked
+    updateGuides()
+  }
   $('#grid').onclick = () => {
     guide.value = guide.value === 'off' ? lastGuide : 'off'
     updateGuides()

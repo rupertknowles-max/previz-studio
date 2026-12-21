@@ -47,7 +47,7 @@ The browser stores recent entries in IndexedDB and preferences as JSON in localS
 ## Try a shot
 
 1. Drag to look, right-drag to pan, and scroll to dolly. WASD moves the camera, Q and E change height, and Shift increases movement speed. On touchscreens, use two fingers to pan and pinch to dolly.
-2. Select a focal length and aspect ratio. The lens model uses a fixed 36 mm horizontal sensor width. Aspect changes crop or extend the vertical field of view.
+2. Drag **Lens** right or up to increase focal length, or left or down to decrease it (14–135 mm). Click for presets. Choose **Adjust → Composition → Aspect ratio** to change the output shape. The lens model uses a fixed 36 mm horizontal sensor width. Aspect changes crop or extend the vertical field of view.
 3. Drag the time control or click a sun or moon marker. Sunrise is at 06:00 and sunset at 18:00. Lighting is artistic and does not simulate a geographic location.
 4. Press G for thirds, R to restore the camera position, or F for browser fullscreen.
 5. Press **P** or click **Render** to render the current view using the settings selected in **Adjust**.
@@ -59,7 +59,7 @@ Open **Adjust** (sliders icon) or press **I**. Select a heading to expand or col
 
 - **Camera position** uses Blender axes and original scene units. X and Y move across the set. Z is camera height relative to the scene origin, independent of the floor under the camera. Enter yaw and pitch in degrees. Values follow camera movement and are included in saved views.
 - **Lighting** rotates the sun up to 180° either way from its time-of-day direction. Cloud cover changes sky appearance, direct sunlight and ambient fill. Light intensity scales the sun and sky together from 0% to 200%. Set lights and emissive materials stay independent. Reset restores the default lighting mode, time and sliders. Lighting remains independent of saved cameras.
-- **Composition** includes an optional **Camera position** readout along the bottom of the viewport. It shows X, Y, Z, yaw and pitch in the same units as the camera controls. The guide menu offers thirds, golden ratio, center lines or diagonals. G toggles the selected guide. Safe areas mark 5% and 10% insets. The viewfinder switch controls the center mark and corners. A frame mask previews another crop without changing the export. Use **Aspect ratio** to change the saved image dimensions. Thumbnails and renders omit overlays.
+- **Composition** includes an optional **Camera position** readout along the bottom of the viewport. Use the pin beside the grid button under **View** to toggle it. It shows X, Y, Z, yaw and pitch in the same units as the camera controls. The guide menu offers thirds, golden ratio, center lines or diagonals. G toggles the selected guide. Safe areas mark 5% and 10% insets. The viewfinder switch controls the center mark and corners. A frame mask previews another crop without changing the export. Use **Aspect ratio** to change the saved image dimensions. Thumbnails and renders omit overlays.
 
 Cycles uses a procedural cloud texture and softens sunlight with increasing cloud cover. Its cloud pattern and shadows differ from the real-time preview. GLB imports retain a neutral backdrop and receive the lighting adjustments.
 

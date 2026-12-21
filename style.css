@@ -272,9 +272,13 @@ label {
 .group {
   gap: 6px;
 }
-#lens,
-#ratio {
-  width: 140px;
+#lens {
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  width: 148px;
   padding: 0 14px;
   font-size: 15px;
 }
@@ -428,8 +432,7 @@ kbd {
     gap: 0;
   }
   .divider,
-  .settings .lucide-aperture,
-  .settings .lucide-proportions {
+  .settings .lucide-aperture {
     display: none;
   }
   button,
@@ -438,9 +441,8 @@ kbd {
     gap: 5px;
     font-size: 12px;
   }
-  #lens,
-  #ratio {
-    width: 25vw;
+  #lens {
+    width: 106px;
     padding: 0 6px;
     font-size: 13px;
   }
