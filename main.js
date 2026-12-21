@@ -529,7 +529,7 @@ function sceneDefaults(id, demo = false) {
   prefs.load(id, {
     resolution: subject.sourceId ? '1920' : '3840',
     depthRange: subject === house ? '60' : '12',
-    lightingMode: lights ? 'original' : 'studio',
+    lightingMode: 'studio',
     exposure: lights ? '-1' : '0',
     hour: demo ? '840' : '1050',
   })

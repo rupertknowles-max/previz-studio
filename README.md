@@ -89,7 +89,7 @@ Save each angle with **V**, then choose **Cameras → Render all**. Keep the tab
 
 ### Preview lighting and colour
 
-When a Blender file has visible lamps, the preview defaults to **Blender scene** with −1 EV preview exposure. Area lights use rectangles and a small ambient fill approximates bounced light. Scene light shadows, reflections, the world and procedural surface detail can differ from Blender. **PreViz Studio** lighting enables the time slider and sun controls. AgX, exposure, contrast and screen-space ambient occlusion affect lit previews only.
+New scenes and Lighting Reset use **PreViz Studio** lighting. Reopening a scene restores its saved lighting choice. Blender files with visible lamps still default to −1 EV preview exposure. In **Blender scene** mode, area lights use rectangles and a small ambient fill approximates bounced light. Scene light shadows, reflections, the world and procedural surface detail can differ from Blender. **PreViz Studio** lighting enables the time slider and sun controls. AgX, exposure, contrast and screen-space ambient occlusion affect lit previews only.
 
 Cycles keeps the source lights and colour management. **Blender scene** also keeps the original world. **PreViz Studio** replaces the world and adds a sun. Reopen the original file after updating to regenerate the preview. The exporter only changes its temporary copy.
 
