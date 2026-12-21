@@ -1240,7 +1240,11 @@ button:disabled {
   text-decoration: underline;
 }
 
+#projectFiles .row {
+  gap: 8px;
+}
 #projectFiles button {
+  min-width: 0;
   font-size: 12px;
   background: #303135;
   justify-content: center;
