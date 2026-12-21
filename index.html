@@ -68,13 +68,6 @@
               <div id="cross"></div>
               <div id="corners"><b></b><b></b><b></b><b></b></div>
             </div>
-            <div id="cameraReadout" hidden>
-              <span>X <strong></strong></span>
-              <span>Y <strong></strong></span>
-              <span>Z <strong></strong></span>
-              <span>Yaw <strong></strong></span>
-              <span>Pitch <strong></strong></span>
-            </div>
           </section>
         </main>
         <section id="cameraSettings" hidden aria-label="Camera controls">
@@ -95,16 +88,6 @@
             /></label>
           </div>
           <div class="framingFields">
-            <div>
-              <label for="lens">Lens</label
-              ><button
-                id="lens"
-                title="Drag to change focal length or click for presets"
-              >
-                <i data-lucide="aperture"></i><span>35 mm</span
-                ><i data-lucide="chevron-down"></i>
-              </button>
-            </div>
             <label
               >Aspect ratio<select id="ratio">
                 <option>2.39:1</option>
@@ -304,15 +287,13 @@
     <footer>
       <div class="settings">
         <div>
-          <label for="cameraToggle">Camera</label>
-          <button
-            id="cameraToggle"
-            title="Camera controls"
-            aria-label="Camera controls"
-            aria-expanded="false"
-            aria-controls="cameraSettings"
+          <label for="lens">Lens</label
+          ><button
+            id="lens"
+            title="Drag to change focal length or click for presets"
           >
-            <i data-lucide="camera"></i><span>35 mm</span>
+            <i data-lucide="aperture"></i><span>35 mm</span
+            ><i data-lucide="chevron-down"></i>
           </button>
         </div>
         <div>
@@ -374,17 +355,15 @@
                 <label class="row"
                   >Viewfinder<input type="checkbox" id="finder" checked
                 /></label>
-                <label class="row"
-                  >Camera position<input type="checkbox" id="showPosition"
-                /></label>
                 <small>Overlays only appear in the viewport.</small>
               </section>
             </div>
             <button
               id="positionToggle"
-              title="Show camera position"
-              aria-label="Camera position overlay"
-              aria-pressed="false"
+              title="Camera position controls"
+              aria-label="Camera position controls"
+              aria-expanded="false"
+              aria-controls="cameraSettings"
             >
               <i data-lucide="map-pin"></i>
             </button>
@@ -424,7 +403,7 @@
     <dialog>
       <button id="close" aria-label="Close"><i data-lucide="x"></i></button>
       <h2>Camera controls</h2>
-      <p>Camera strip <kbd>Click the camera below the viewer</kbd></p>
+      <p>Camera strip <kbd>Click the pin under View</kbd></p>
       <p>Position and angles <kbd>Drag values or type to edit</kbd></p>
       <p>Focal length <kbd>Drag Lens or click for presets</kbd></p>
       <p>Look around <kbd>Drag</kbd></p>

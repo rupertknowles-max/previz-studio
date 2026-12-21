@@ -312,8 +312,7 @@ function aspectRatio(aspect) {
 }
 function setFraming(mm, aspect) {
   lens = mm
-  $('#cameraToggle span').textContent = $('#lens span').textContent =
-    lens + ' mm'
+  $('#lens span').textContent = lens + ' mm'
   $('#ratio').value = aspect
   const next = aspectRatio(aspect)
   if (next === ratio) return updateProjection()
@@ -954,8 +953,7 @@ function loop(now) {
     dirty = true
   }
   if (dirty) {
-    if (!$('#cameraSettings').hidden || !$('#cameraReadout').hidden)
-      syncCamera()
+    if (!$('#cameraSettings').hidden) syncCamera()
     if (!sidebar.hidden) markCurrent()
     summaries(styleName(), resolutionName())
     prefs.schedule()

@@ -81,7 +81,6 @@ export function shotParams(subject, view, ratio, config, light) {
         frameMask: $('#mask').value,
         safeAreas: $('#safe').checked,
         viewfinder: $('#finder').checked,
-        cameraPosition: $('#showPosition').checked,
       },
     },
     lighting: !lit

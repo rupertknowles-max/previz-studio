@@ -45,10 +45,10 @@ export function preferences({ refresh, getPose, restorePose, warn }) {
   const strip = $('#cameraSettings')
   function showCamera(open) {
     strip.hidden = !open
-    $('#cameraToggle').ariaExpanded = String(open)
+    $('#positionToggle').ariaExpanded = String(open)
   }
-  showCamera(layout.cameraStrip ?? matchMedia('(min-width: 801px)').matches)
-  $('#cameraToggle').onclick = () => {
+  showCamera(layout.cameraStrip === true)
+  $('#positionToggle').onclick = () => {
     showCamera(strip.hidden)
     saveLayout()
   }

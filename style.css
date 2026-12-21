@@ -129,36 +129,6 @@ main {
   position: relative;
   overflow: hidden;
 }
-#cameraReadout:not([hidden]) {
-  position: absolute;
-  bottom: clamp(6px, 3%, 20px);
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  width: max-content;
-  max-width: 88%;
-  gap: 4px 16px;
-  padding: 6px 12px;
-  border-radius: 6px;
-  background: rgb(48 48 50 / 68%);
-  color: #ddd;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-  user-select: none;
-}
-#cameraReadout span {
-  white-space: nowrap;
-}
-#cameraReadout strong {
-  display: inline;
-  font-size: inherit;
-  font-weight: 500;
-  letter-spacing: normal;
-  color: white;
-}
 canvas {
   width: 100%;
   height: 100%;
@@ -279,7 +249,9 @@ label {
   user-select: none;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  width: 100%;
+  width: 148px;
+  padding: 0 14px;
+  font-size: 15px;
 }
 .time {
   flex: 1;
@@ -430,6 +402,12 @@ kbd {
     font-size: 0;
     gap: 0;
   }
+  #lens {
+    width: 106px;
+    padding: 0 6px;
+    font-size: 13px;
+  }
+  #lens .lucide-aperture,
   .divider {
     display: none;
   }
@@ -957,7 +935,7 @@ button:disabled {
   flex: 0 1 520px;
 }
 .framingFields {
-  grid-template-columns: 128px 102px 34px;
+  grid-template-columns: 102px 34px;
   border-left: 1px solid #34353a;
   padding-left: 20px;
 }
@@ -993,7 +971,7 @@ button:disabled {
   color: #bfc1c8;
   justify-content: center;
 }
-@container (max-width: 730px) {
+@container (max-width: 600px) {
   #cameraSettings:not([hidden]) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -1003,7 +981,7 @@ button:disabled {
   .framingFields {
     padding: 0;
     border: 0;
-    grid-template-columns: minmax(124px, 1fr) minmax(95px, 1fr) 34px;
+    grid-template-columns: 1fr 34px;
   }
   .poseFields {
     gap: 5px;
@@ -1012,11 +990,6 @@ button:disabled {
     padding-inline: 4px;
     font-size: 12px;
   }
-}
-#cameraToggle {
-  width: 110px;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
 .gridGroup {
   display: flex;

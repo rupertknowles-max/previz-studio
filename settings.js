@@ -2,9 +2,6 @@ import { MathUtils } from 'three'
 
 const $ = (s) => document.querySelector(s)
 const positionInputs = ['#posX', '#posY', '#posZ', '#yaw', '#pitch'].map($)
-const readout = $('#cameraReadout')
-const readings = readout.querySelectorAll('strong')
-
 // Display the source coordinates in Blender's Z-up convention, before preview normalization.
 export function cameraControls(camera, getSet, redraw) {
   function read() {
@@ -22,10 +19,6 @@ export function cameraControls(camera, getSet, redraw) {
     positionInputs.forEach((el, i) => {
       const formatted = values[i].toFixed(3)
       if (document.activeElement !== el) el.value = String(+formatted)
-      if (!readout.hidden) {
-        const text = formatted + (i >= 3 ? '°' : '')
-        if (readings[i].textContent !== text) readings[i].textContent = text
-      }
     })
   }
   positionInputs.forEach((el, i) => {
@@ -118,12 +111,6 @@ export function overlays(ratio) {
     $('#safe').checked ? 'M5 5H95V95H5Z M10 10H90V90H10Z' : '',
   )
   $('#corners').hidden = $('#cross').hidden = !$('#finder').checked
-  readout.hidden = !$('#showPosition').checked
-  const positionToggle = $('#positionToggle')
-  positionToggle.ariaPressed = String(!readout.hidden)
-  positionToggle.title = readout.hidden
-    ? 'Show camera position'
-    : 'Hide camera position'
   const on = guide.value !== 'off'
   if (on) lastGuide = guide.value
   $('#grid').ariaPressed = String(on)
@@ -135,12 +122,8 @@ export function overlays(ratio) {
 export function setupSettings(updateLight, updateGuides) {
   const sliders = document.querySelectorAll('#sunSettings input[type=range]')
   for (const el of sliders) el.oninput = updateLight
-  for (const el of [mask, guide, $('#safe'), $('#finder'), $('#showPosition')])
+  for (const el of [mask, guide, $('#safe'), $('#finder')])
     el.onchange = updateGuides
-  $('#positionToggle').onclick = () => {
-    $('#showPosition').checked = !$('#showPosition').checked
-    updateGuides()
-  }
   $('#grid').onclick = () => {
     guide.value = guide.value === 'off' ? lastGuide : 'off'
     updateGuides()
