@@ -225,14 +225,16 @@ label {
 .settings > div > label {
   margin-bottom: 14px;
 }
-.settings button {
+.settings button,
+#ratio {
   border-color: #393a3e;
   background: #212225;
   height: 44px;
   justify-content: center;
   width: 44px;
 }
-.settings button:hover {
+.settings button:hover,
+#ratio:hover {
   background: #343538;
 }
 .settings button[aria-pressed='true'],
@@ -252,6 +254,28 @@ label {
   width: 148px;
   padding: 0 14px;
   font-size: 15px;
+}
+.ratioMenu {
+  position: relative;
+}
+#ratio {
+  display: block;
+  appearance: none;
+  cursor: pointer;
+  width: 112px;
+  padding: 0 32px 0 14px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  border: 1px solid #393a3e;
+  border-radius: 8px;
+}
+.ratioMenu svg {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 .time {
   flex: 1;
@@ -402,8 +426,21 @@ kbd {
     font-size: 0;
     gap: 0;
   }
+  #ratio {
+    height: 38px;
+    width: clamp(76px, 24vw, 106px);
+    padding: 0 20px 0 7px;
+    font-size: 13px;
+  }
+  .ratioMenu svg {
+    right: 5px;
+  }
+  .settings label[for='ratio'] {
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
   #lens {
-    width: 106px;
+    width: clamp(78px, 24vw, 106px);
     padding: 0 6px;
     font-size: 13px;
   }
@@ -427,6 +464,25 @@ kbd {
   .settings > div > label {
     margin-bottom: 8px;
     font-size: 10px;
+  }
+}
+@media (max-height: 540px) and (min-width: 561px) and (max-width: 700px) {
+  #lens {
+    width: 104px;
+    padding: 0 6px;
+    font-size: 13px;
+  }
+  #lens .lucide-aperture,
+  .time label {
+    display: none;
+  }
+  #ratio {
+    width: 88px;
+    padding-inline: 8px 22px;
+    font-size: 13px;
+  }
+  .time .row {
+    justify-content: flex-end;
   }
 }
 @media (max-height: 540px) {
@@ -681,7 +737,7 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 :is(#inspector, #viewerSettings) select,
-#cameraSettings :is(input, select, button) {
+#cameraSettings :is(input, button) {
   font: inherit;
   color: white;
   background: #232427;
@@ -919,42 +975,34 @@ button:disabled {
 #cameraSettings:not([hidden]) {
   display: flex;
   justify-content: center;
-  gap: 20px;
+  align-items: end;
+  gap: 10px;
   padding: 12px 2%;
   background: #191a1d;
   border-top: 1px solid #303135;
 }
-.poseFields,
-.framingFields {
+.poseFields {
   display: grid;
   align-items: end;
   gap: 10px;
-}
-.poseFields {
+  min-width: 0;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   flex: 0 1 520px;
-}
-.framingFields {
-  grid-template-columns: 102px 34px;
-  border-left: 1px solid #34353a;
-  padding-left: 20px;
 }
 #cameraSettings label {
   font-size: 10px;
   letter-spacing: 1px;
 }
-#cameraSettings :is(input, select, button) {
+#cameraSettings :is(input, button) {
   height: 34px;
   font-size: 13px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   margin-top: 6px;
 }
-#cameraSettings :is(select, input) {
+#cameraSettings input {
   display: block;
   width: 100%;
-}
-#cameraSettings input {
   appearance: textfield;
   cursor: ew-resize;
   touch-action: none;
@@ -968,20 +1016,14 @@ button:disabled {
   background: #343538;
 }
 #cameraSettings #reset {
+  flex: 0 0 34px;
   color: #bfc1c8;
   justify-content: center;
 }
 @container (max-width: 600px) {
   #cameraSettings:not([hidden]) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 9px;
-    padding: 10px;
-  }
-  .framingFields {
-    padding: 0;
-    border: 0;
-    grid-template-columns: 1fr 34px;
+    gap: 5px;
+    padding-inline: 6px;
   }
   .poseFields {
     gap: 5px;
@@ -1077,13 +1119,13 @@ button:disabled {
   }
   #viewerSettings:not([hidden]) {
     left: auto;
-    right: max(-5vw, -20px);
+    right: 0;
     width: min(294px, 86vw);
   }
 }
 @media (max-width: 560px) and (max-height: 540px) {
   #viewerSettings:not([hidden]) {
-    left: -110px;
+    left: -150px;
     right: auto;
   }
 }
