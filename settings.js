@@ -88,7 +88,7 @@ export function environment() {
 
 const guide = $('#guide'),
   mask = $('#mask')
-let lastGuide = 'thirds'
+const matte = $('#matte')
 function gridLines(offset) {
   const lines = offset === 50 ? [50] : [offset, 100 - offset]
   return lines.map((v) => 'M' + v + ' 0V100 M0 ' + v + 'H100').join(' ')
@@ -104,20 +104,18 @@ export function overlays(ratio) {
   const target = +mask.value || ratio
   const x = 50 * Math.max(0, 1 - target / ratio),
     y = 50 * Math.max(0, 1 - ratio / target)
-  $('#matte').style.inset = y + '% ' + x + '%'
+  matte.style.inset = y + '% ' + x + '%'
   $('#lines').setAttribute('d', layouts[guide.value])
   $('#safeLines').setAttribute(
     'd',
     $('#safe').checked ? 'M5 5H95V95H5Z M10 10H90V90H10Z' : '',
   )
   $('#corners').hidden = $('#cross').hidden = !$('#finder').checked
-  const on = guide.value !== 'off'
-  if (on) lastGuide = guide.value
-  $('#grid').ariaPressed = String(on)
-  $('#grid').title =
-    'Toggle ' + guide.options[guide.selectedIndex].text + ' (G)'
-  if (!on) $('#grid').title = 'Show composition guide (G)'
-  $('#grid').ariaLabel = $('#grid').title
+  $('#grid').ariaPressed = String(!matte.hidden)
+  $('#grid').title = matte.hidden ? 'Show overlays (G)' : 'Hide overlays (G)'
+  $('#overlayNote').textContent = matte.hidden
+    ? 'Overlays hidden. Press G to show them.'
+    : 'Overlays only appear in the viewport.'
 }
 export function setupSettings(updateLight, updateGuides) {
   const sliders = document.querySelectorAll('#sunSettings input[type=range]')
@@ -125,7 +123,7 @@ export function setupSettings(updateLight, updateGuides) {
   for (const el of [mask, guide, $('#safe'), $('#finder')])
     el.onchange = updateGuides
   $('#grid').onclick = () => {
-    guide.value = guide.value === 'off' ? lastGuide : 'off'
+    matte.hidden = !matte.hidden
     updateGuides()
   }
 }

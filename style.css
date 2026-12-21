@@ -994,6 +994,15 @@ button:disabled {
 .gridGroup {
   display: flex;
   position: relative;
+  border-radius: 8px;
+}
+.gridGroup:has(#grid[aria-pressed='true']) {
+  outline: 1px solid var(--orange);
+  outline-offset: -1px;
+}
+.gridGroup:has(#grid[aria-pressed='true']) > button {
+  color: var(--orange);
+  border-color: transparent;
 }
 #grid {
   border-radius: 8px 0 0 8px;
@@ -1003,6 +1012,7 @@ button:disabled {
   padding: 0;
   width: 30px;
   margin-left: -1px;
+  border-color: #393a3e;
 }
 #viewerToggle svg {
   width: 15px;

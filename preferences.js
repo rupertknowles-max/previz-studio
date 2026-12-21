@@ -53,12 +53,13 @@ export function preferences({ refresh, getPose, restorePose, warn }) {
     saveLayout()
   }
   function saveViewer() {
-    write(
-      viewerKey,
-      Object.fromEntries(viewerControls.map((el) => [el.id, value(el)])),
-    )
+    write(viewerKey, {
+      enabled: !$('#matte').hidden,
+      ...Object.fromEntries(viewerControls.map((el) => [el.id, value(el)])),
+    })
   }
   $('#resetViewer').onclick = () => {
+    $('#matte').hidden = false
     for (const el of viewerControls) restore(el, defaults[el.id])
     saveViewer()
     refresh()
@@ -113,6 +114,7 @@ export function preferences({ refresh, getPose, restorePose, warn }) {
     }
     // Migrate the restored scene’s overlays when no shared preferences exist yet.
     const viewer = read(viewerKey)
+    $('#matte').hidden = viewer.enabled === false
     for (const el of viewerControls)
       restore(el, viewer[el.id] ?? fields?.[el.id] ?? defaults[el.id])
     restorePose(pose)

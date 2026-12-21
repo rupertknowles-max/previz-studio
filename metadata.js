@@ -77,6 +77,7 @@ export function shotParams(subject, view, ratio, config, light) {
       width,
       height,
       viewportOverlays: {
+        enabled: !$('#matte').hidden,
         guide: $('#guide').value,
         frameMask: $('#mask').value,
         safeAreas: $('#safe').checked,

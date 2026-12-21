@@ -302,9 +302,11 @@
             <div class="gridGroup">
               <button
                 id="grid"
-                title="Rule of thirds (G)"
-                aria-label="Rule of thirds"
-                aria-pressed="false"
+                title="Hide overlays (G)"
+                aria-label="Viewer overlays"
+                aria-controls="matte"
+                aria-keyshortcuts="G"
+                aria-pressed="true"
               >
                 <i data-lucide="grid-3x3"></i>
               </button>
@@ -355,7 +357,9 @@
                 <label class="row"
                   >Viewfinder<input type="checkbox" id="finder" checked
                 /></label>
-                <small>Overlays only appear in the viewport.</small>
+                <small id="overlayNote"
+                  >Overlays only appear in the viewport.</small
+                >
               </section>
             </div>
             <button
@@ -416,7 +420,7 @@
       <p>Render current view <kbd>P</kbd></p>
       <p>Move down / up <kbd>Q / E</kbd></p>
       <p>All camera movement ×3 <kbd>Shift</kbd></p>
-      <p>Grid / Reset / Fullscreen <kbd>G / R / F</kbd></p>
+      <p>Overlays / Reset / Fullscreen <kbd>G / R / F</kbd></p>
     </dialog>
     <div id="progress" role="status" hidden></div>
     <dialog id="result">

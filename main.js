@@ -859,6 +859,11 @@ window.onkeydown = (e) => {
     if (!e.repeat) $('#render').click()
     return
   }
+  if (e.code === 'KeyG' && !e.target.matches('input[type=number]')) {
+    e.preventDefault()
+    if (!e.repeat) $('#grid').click()
+    return
+  }
   if (e.target.matches('input[type=number], select')) return
   if (Object.hasOwn(arrows, e.code)) {
     if (e.target.matches('input')) return
@@ -877,7 +882,6 @@ window.onkeydown = (e) => {
         KeyC: '#cameras',
         KeyV: '#save',
         KeyR: '#reset',
-        KeyG: '#grid',
         KeyF: '#expand',
       }[e.code] || '#none',
     )?.click()
