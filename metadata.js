@@ -6,6 +6,9 @@ const $ = (selector) => document.querySelector(selector)
 const degrees = T.MathUtils.radToDeg
 const zUp = ([x, y, z]) => [x, -z, y]
 
+export const defaultName = (number) =>
+  'Camera ' + String(number).padStart(2, '0')
+
 export async function fingerprint(buffer) {
   if (!crypto.subtle) return null
   const hash = await crypto.subtle.digest('SHA-256', buffer)
@@ -28,8 +31,12 @@ export function shotParams(subject, view, ratio, config, light) {
   const angles = new T.Euler().fromArray(view.rotation)
   const rotation = new T.Quaternion().setFromEuler(angles)
   const modelName = subject.modelName ?? 'Desert House'
+  const cameraName = view.number ? view.name || defaultName(view.number) : null
   const params = {
     modelName,
+    ...(view.number && cameraName !== defaultName(view.number)
+      ? { number: view.number, cameraName }
+      : {}),
     position: position.toArray(),
     rotation: rotation.toArray(),
     lens: view.lens,
@@ -61,6 +68,8 @@ export function shotParams(subject, view, ratio, config, light) {
     source: { name: modelName, sha256: subject.fingerprint ?? null },
     camera: {
       number: view.number ?? null,
+      name: cameraName,
+      notes: view.notes ?? '',
       coordinates: 'Blender XYZ, Z up, scene units',
       position: zUp(params.position),
       yawDegrees: degrees(angles.y),

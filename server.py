@@ -104,13 +104,14 @@ def cycles(job, folder, source):
         render_attempt(folder, source)
 
 
-def save_cycles(work, output, shot, number=None):
+def save_cycles(work, output, shot):
     metadata = shot.metadata
     if metadata is not None:
         metadata.setdefault("render", {}).update(
             device=(work / "device.txt").read_text(), denoise=shot.denoise)
         metadata["colour"] = json.loads((work / "colour.json").read_text())
-    return save_frame(output, (work / "still.png").read_bytes(), "cycles", number, metadata)
+    return save_frame(output, (work / "still.png").read_bytes(), "cycles",
+                      shot.number, metadata, shot.cameraName)
 
 
 def report_failure(folder, exc):
@@ -195,6 +196,8 @@ Vec = tuple[float, float, float]
 class Shot(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
     modelName: str = "Scene"
+    number: int | None = Field(default=None, gt=0, le=2**53 - 1)
+    cameraName: str = ""
     metadata: dict | None = None
     resolution: Literal[1280, 1920, 2048, 3840] = 3840
     samples: Literal[2, 16, 64] | None = None
@@ -240,7 +243,7 @@ def preview_loaded(scene_id: str):
 
 def prepare_shot(folder, shot):
     size = [math.floor(shot.resolution * min(1, aspect) + .5) for aspect in (shot.ratio, 1/shot.ratio)]
-    params = shot.model_dump(exclude={"metadata", "modelName"})
+    params = shot.model_dump(exclude={"metadata", "modelName", "cameraName", "number"})
     params.update(size=size, samples=shot.samples or int(os.getenv("SAMPLES", "16")))
     (folder / "shot.json").write_text(json.dumps(params))
     return size
@@ -277,7 +280,7 @@ def run_batch(folder, source, shots, output):
             prepare_shot(work, shot)
             cycles(job, work, source)
             job["status"] = "Saving PNG"
-            save_cycles(work, output, shot, shot.number)
+            save_cycles(work, output, shot)
         except Exception as exc:
             report_failure(work, exc)
             failed.append(shot.number)
@@ -297,13 +300,14 @@ def create_output(model):
 class Guides(BaseModel):
     modelName: str
     frames: dict[str, dict | None] = Field(min_length=1)
+    cameraNames: dict[int, str] = Field(default_factory=dict)
 
 
 @app.post("/api/guides")
 def start_guides(plan: Guides):
     output = create_output(plan.modelName)
     key = uuid.uuid4().hex
-    guide_batches[key] = (output, plan.frames)
+    guide_batches[key] = (output, plan.frames, plan.cameraNames)
     return {"id": key, "output": str(output)}
 
 
@@ -311,7 +315,7 @@ def start_guides(plan: Guides):
 async def save_guide(batch_id: str, number: int,
                      style: Literal["viewport", "clay", "flat", "depth"], request: Request):
     key = f"{number}-{style}"
-    output, frames = guide_batches.get(batch_id, (None, {}))
+    output, frames, names = guide_batches.get(batch_id, (None, {}, {}))
     if key not in frames or not 0 <= number < 2**53:
         raise HTTPException(404, "Unknown batch or camera.")
     data = bytearray()
@@ -322,7 +326,7 @@ async def save_guide(batch_id: str, number: int,
     if not data.startswith(b"\x89PNG\r\n\x1a\n") or not data.endswith(b"IEND\xaeB`\x82"):
         raise HTTPException(400, "Expected a PNG image.")
     try:
-        image = save_frame(output, data, style, number, frames[key])
+        image = save_frame(output, data, style, number, frames[key], names.get(number, ""))
     except OSError:
         raise HTTPException(500, "Could not save the preview PNG.")
     frames.pop(key, None)

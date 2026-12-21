@@ -184,3 +184,25 @@ class BatchTest(unittest.TestCase):
         self.assertFalse((self.root / key).exists())
         self.assertEqual(server.progress(key)["status"], "done")
         self.assertEqual(Path(server.asset(key, "still.png").path).read_bytes(), b"saved")
+
+    def test_camera_names_are_safe_and_optional_without_metadata(self):
+        folder = server.create_output("Courtyard.blend")
+        for number, name, expected in [
+            (1, "Camera 01", "Camera-01"),
+            (2, "Entrance Wide Shot", "Camera-02-Entrance-Wide-Shot"),
+            (3, "../Door\\Way:*?", "Camera-03-Door-Way"),
+            (4, "...", "Camera-04"),
+            (5, "A" * 80, "Camera-05-" + "A" * 40),
+        ]:
+            path = server.save_frame(folder, b"png", "clay", number, None, name)
+            self.assertEqual(path, folder / f"Courtyard-001-{expected}-clay.png")
+            self.assertFalse(path.with_suffix(".json").exists())
+
+    def test_multibyte_camera_name_and_notes_fit_sidecar(self):
+        folder = server.create_output("景" * 48 + ".blend")
+        camera = {"number": 12, "name": "景" * 40, "notes": "First line\nSecond / : 🎥"}
+        path = server.save_frame(folder, bytes(33), "viewport", 12, {"camera": camera}, camera["name"])
+        sidecar = path.with_suffix(".json")
+        self.assertLessEqual(len(sidecar.name.encode()), 255)
+        self.assertEqual(json.loads(sidecar.read_text())["camera"], camera)
+        self.assertIn(sidecar.read_bytes(), path.read_bytes())

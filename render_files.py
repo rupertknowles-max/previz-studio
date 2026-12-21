@@ -3,6 +3,7 @@ import json
 import re
 import struct
 import zlib
+import unicodedata
 
 
 def output_folder(root, model):
@@ -31,11 +32,25 @@ def embed(png, payload):
                      struct.pack(">I", zlib.crc32(chunk)), png[33:]))
 
 
-def save_frame(folder, png, style, number, metadata):
-    base = f"{folder.parent.name}-{folder.name}"
+def frame_name(folder, style, number, camera_name):
+    suffix = f"-{folder.name}"
     if number:
-        base += f"-Camera-{number:02d}"
-    image = folder / f"{base}-{style}.png"
+        suffix += f"-Camera-{number:02d}"
+        # Existing cameras may predate the editor's validation. Never use raw names as paths.
+        name = unicodedata.normalize("NFC", camera_name).strip()
+        if name != f"Camera {number:02d}":
+            slug = re.sub(r"[^\w-]+", "-", name)[:40].strip("-")
+            if slug:
+                suffix += "-" + slug
+    suffix += f"-{style}"
+    # Reserve room for the longer .json extension even for multibyte names.
+    budget = 255 - len((suffix + ".json").encode())
+    model = folder.parent.name.encode()[:budget].decode(errors="ignore")
+    return model + suffix + ".png"
+
+
+def save_frame(folder, png, style, number, metadata, camera_name=""):
+    image = folder / frame_name(folder, style, number, camera_name)
     sidecar = image.with_suffix(".json")
     if metadata is not None:
         payload = (json.dumps(dict(metadata, image=image.name), ensure_ascii=False,

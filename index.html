@@ -141,7 +141,7 @@
               /></label>
               <label
                 class="row"
-                title="Include camera and render settings in a matching JSON file and in locally saved PNGs"
+                title="Include camera name, notes and render settings in a matching JSON file and in locally saved PNGs"
                 >Save metadata<input type="checkbox" id="saveMetadata" checked
               /></label>
               <small id="modeHelp"></small>
@@ -438,8 +438,17 @@
     >
       <form method="dialog">
         <h2 id="cameraEditorTitle">Save current view</h2>
-        <label for="cameraName">Name</label>
-        <input id="cameraName" type="text" autocomplete="off" autofocus />
+        <div class="row">
+          <label for="cameraName">Name</label><small id="nameCount"></small>
+        </div>
+        <input
+          id="cameraName"
+          type="text"
+          autocomplete="off"
+          aria-describedby="nameHelp"
+          autofocus
+        />
+        <small id="nameHelp" aria-live="polite"></small>
         <label for="cameraNotes">Notes</label>
         <textarea
           id="cameraNotes"

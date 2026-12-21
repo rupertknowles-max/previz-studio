@@ -1,4 +1,4 @@
-import { dimensions, fingerprint, shotParams } from './metadata.js'
+import { defaultName, dimensions, fingerprint, shotParams } from './metadata.js'
 import './style.css'
 import { preferences, summaries } from './preferences.js'
 import {
@@ -409,7 +409,7 @@ scrubPresets(
 const sidebar = $('#shots'),
   list = $('#list')
 const libraries = new Map()
-let library, storageKey
+let library, storageKey, selectedCamera
 function openLibrary(id) {
   storageKey = 'stillframe.cameras.v1:' + id
   if (!libraries.has(storageKey)) {
@@ -472,7 +472,7 @@ function thumbnail() {
   thumb.getContext('2d').drawImage(canvas, (192 - w) / 2, (120 - h) / 2, w, h)
   return thumb.toDataURL('image/jpeg', 0.8)
 }
-const defaultName = (number) => 'Camera ' + String(number).padStart(2, '0')
+const nameLimit = 40
 const editor = $('#cameraEditor')
 const deletion = $('#deleteCamera')
 for (const dialog of [editor, deletion]) {
@@ -492,13 +492,37 @@ function editCamera(view, creating = false) {
   name.placeholder = defaultName(view.number)
   name.value = view.name || name.placeholder
   notes.value = view.notes ?? ''
+  function validateName() {
+    const text = name.value.normalize('NFC').trim()
+    const length = Array.from(text).length
+    const allowed = /^[\p{L}\p{N} _-]*$/u.test(text)
+    let error = ''
+    if (length > nameLimit)
+      error = 'Shorten the name to ' + nameLimit + ' characters or fewer.'
+    else if (!allowed)
+      error = 'Use only letters, numbers, spaces, hyphens and underscores.'
+    else if (text && !/[\p{L}\p{N}]/u.test(text))
+      error = 'Include a letter or number.'
+    $('#nameCount').textContent = length + ' / ' + nameLimit
+    $('#nameHelp').textContent =
+      error || 'Letters, numbers, spaces, hyphens and underscores.'
+    name.setAttribute('aria-invalid', String(Boolean(error)))
+    $('#saveCamera').disabled = Boolean(error)
+    return error ? null : text || defaultName(view.number)
+  }
+  name.oninput = validateName
+  validateName()
   editor.querySelector('form').onsubmit = (event) => {
     event.preventDefault()
-    view.name = name.value.trim() || defaultName(view.number)
+    const validName = validateName()
+    if (!validName) return
+    view.name = validName
     view.notes = notes.value
     if (creating) {
+      selectedCamera = view.number
       library.next++
       library.views.unshift(view)
+      prefs.schedule()
     }
     editor.close()
     persist()
@@ -533,6 +557,7 @@ function confirmDelete(view, name) {
   deletion.querySelector('form').onsubmit = (event) => {
     event.preventDefault()
     deletion.close()
+    if (selectedCamera === view.number) selectedCamera = undefined
     library.views = library.views.filter((item) => item !== view)
     persist()
   }
@@ -543,16 +568,25 @@ function matchesView(v, pos, rot, aspect) {
   return (
     v.lens === lens &&
     v.aspect === aspect &&
-    pos.every((x, k) => v.position[k] === x) &&
-    rot.every((x, k) => v.rotation[k] === x)
+    pos.every((x, k) => Math.abs(v.position[k] - x) < 1e-9) &&
+    rot.every((x, k) =>
+      k === 3 ? v.rotation[k] === x : Math.abs(v.rotation[k] - x) < 1e-9,
+    )
   )
 }
+function currentCamera(pos, rot, aspect) {
+  const selected = library.views.find((v) => v.number === selectedCamera)
+  if (selected && matchesView(selected, pos, rot, aspect)) return selected
+  return library.views.find((v) => matchesView(v, pos, rot, aspect))
+}
 function markCurrent() {
-  const pos = camera.position.toArray(),
-    rot = camera.rotation.toArray(),
-    aspect = aspectLabel()
+  const current = currentCamera(
+    camera.position.toArray(),
+    camera.rotation.toArray(),
+    aspectLabel(),
+  )
   for (const [i, v] of library.views.entries()) {
-    const match = matchesView(v, pos, rot, aspect)
+    const match = v === current
     const button = list.children[i].firstElementChild
     if (button.ariaCurrent !== String(match)) button.ariaCurrent = String(match)
   }
@@ -580,6 +614,7 @@ function showViews() {
     edit.ariaLabel = edit.title = 'Edit name and notes for ' + name
     edit.onclick = () => editCamera(view)
     row.querySelector('.recall').onclick = () => {
+      selectedCamera = view.number
       camera.position.fromArray(view.position)
       camera.rotation.fromArray(view.rotation)
       setFraming(view.lens, view.aspect)
@@ -601,12 +636,14 @@ const prefs = preferences({
     overlays(ratio)
   },
   getPose: () => ({
+    selectedCamera,
     position: camera.position.toArray(),
     rotation: camera.quaternion.toArray(),
     lens,
     aspect: aspectLabel(),
   }),
   restorePose(pose) {
+    selectedCamera = pose?.selectedCamera
     const valid = (a, length) =>
       Array.isArray(a) && a.length === length && a.every(Number.isFinite)
     if (
@@ -1092,7 +1129,9 @@ function shot(view, config) {
 
 function startPreviews(views, styles, config) {
   const frames = {}
+  const cameraNames = {}
   for (const view of views) {
+    if (view.name) cameraNames[view.number] = view.name
     for (const style of styles) {
       frames[view.number + '-' + style] =
         shot(view, {
@@ -1103,7 +1142,7 @@ function startPreviews(views, styles, config) {
   }
   return request(
     '/api/guides',
-    JSON.stringify({ modelName: subject.modelName, frames }),
+    JSON.stringify({ modelName: subject.modelName, frames, cameraNames }),
   )
 }
 
@@ -1230,7 +1269,7 @@ function renderPath(output) {
 }
 
 async function savePreview(blob, params, style) {
-  const { modelName, metadata } = params
+  const { modelName, metadata, number = 0, cameraName } = params
   if (['127.0.0.1', 'localhost'].includes(location.hostname)) {
     const health = await request('/api/health').catch(() => null)
     if (health?.exports) {
@@ -1238,16 +1277,30 @@ async function savePreview(blob, params, style) {
         '/api/guides',
         JSON.stringify({
           modelName,
-          frames: { ['0-' + style]: metadata ?? null },
+          frames: { [number + '-' + style]: metadata ?? null },
+          cameraNames: { [number]: cameraName },
         }),
       )
-      await request('/api/guides/' + id + '/0/' + style, blob)
+      await request('/api/guides/' + id + '/' + number + '/' + style, blob)
       notify('Saved to ' + renderPath(output))
       return
     }
   }
-  const base =
-    modelName.replace(/\.(glb|blend)$/i, '') + '-' + Date.now() + '-' + style
+  const slug = (text) =>
+    Array.from(text.normalize('NFC').replace(/[^\p{L}\p{N}_-]+/gu, '-'))
+      .slice(0, nameLimit)
+      .join('')
+      .replace(/^-+|-+$/g, '')
+  const model = modelName.replace(/\.(glb|blend)$/i, '')
+  const suffix = number
+    ? '-Camera-' + String(number).padStart(2, '0') + '-' + slug(cameraName)
+    : ''
+  const tail = '-' + Date.now() + suffix + '-' + style
+  const prefix = Array.from(slug(model) || 'Scene')
+  const encoder = new TextEncoder()
+  while (encoder.encode(prefix.join('') + tail + '.json').length > 255)
+    prefix.pop()
+  const base = prefix.join('') + tail
   download(blob, base + '.png')
   if (metadata) {
     const json = JSON.stringify({ ...metadata, image: base + '.png' }, null, 2)
@@ -1283,10 +1336,8 @@ $('#render').onclick = async () => {
       lens,
       aspect: aspectLabel(),
     }
-    view.number = library.views.find((v) =>
-      matchesView(v, view.position, view.rotation, view.aspect),
-    )?.number
-    const params = shot(view, config)
+    const saved = currentCamera(view.position, view.rotation, view.aspect)
+    const params = shot(saved ?? view, config)
     if (config.style === 'cycles') return await renderCycles(params)
     await savePreview(await capture(view, config), params, config.style)
   } catch (error) {

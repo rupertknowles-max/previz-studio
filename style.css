@@ -1207,3 +1207,26 @@ button:disabled {
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+
+#cameraEditor small {
+  color: #adaeb4;
+  font-size: 11px;
+}
+#cameraName {
+  margin-bottom: 6px;
+}
+#nameHelp {
+  display: block;
+  margin-bottom: 18px;
+  line-height: 1.5;
+}
+#cameraName[aria-invalid='true'] {
+  border-color: #ff8979;
+  outline-color: #ff8979;
+}
+#cameraName[aria-invalid='true'] + #nameHelp {
+  color: #ff8979;
+}
+#saveCamera:disabled {
+  cursor: not-allowed;
+}
