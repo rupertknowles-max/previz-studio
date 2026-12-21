@@ -28,7 +28,9 @@ On Windows use `.venv\Scripts\activate` to activate the virtual environment. If 
 
 To use your own scene, choose **File → External Data → Pack Resources** in Blender, save a copy, then choose **Open .blend…** in the scene menu. The server accepts a single file up to 512 MiB. Assets referenced by relative paths and linked libraries may be missing. Use matching viewport and render visibility and apply or realize instances as needed. An active perspective camera provides a starting pose. Lens and framing come from the app.
 
-Only load files you trust. The server binds to loopback and disables Blender script auto-execution. Blender still runs with your local permissions. Do not expose this service to the internet. The server stages copies, previews, logs and single-shot results in a temporary directory until clean shutdown. Camera lists stay in browser storage, keyed by the Blender file contents. Reopen an unchanged file to recover its cameras.
+Only load files you trust. The server binds to loopback and disables Blender script auto-execution. Blender still runs with your local permissions. Do not expose this service to the internet. The server uses a private `previz-studio-*` directory in the system temporary folder. It removes generated previews after the browser receives them and releases the source copy when you switch scenes, after queued renders finish. Closing or refreshing a tab also requests release when possible. A browser crash or interrupted connection can leave a copy until server shutdown.
+
+Cycles work files are removed after each shot. The viewer and download link use the saved PNG in `Renders/`, so keep it there while using the viewer. Server shutdown waits for Blender work and clears the session folder. Startup removes abandoned cache folders identified by the app’s marker and skips locked sessions. Camera lists stay in browser storage, keyed by the Blender file contents. Reopen an unchanged file to recover its cameras.
 
 ## Resume your last session
 

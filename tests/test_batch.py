@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
@@ -13,7 +14,9 @@ class BatchTest(unittest.TestCase):
         self.addCleanup(root.cleanup)
         self.root = Path(root.name)
         scene = {"status": "done", "key": "sample", "camera": {"position": [0, 1, 2]}}
-        changes = patch.multiple(server, ROOT=self.root, CACHE=self.root, jobs={"scene": scene})
+        worker = ThreadPoolExecutor(max_workers=1)
+        self.addCleanup(worker.shutdown)
+        changes = patch.multiple(server, ROOT=self.root, CACHE=self.root, worker=worker, jobs={"scene": scene})
         changes.start()
         self.addCleanup(changes.stop)
         self.shot = server.SavedShot(
@@ -153,3 +156,31 @@ class BatchTest(unittest.TestCase):
         (work / "device.txt").write_text("METAL")
         (work / "blender.log").write_text("Sample 1/2")
         self.assertEqual(server.progress("render")["status"], "Rendering in Cycles · Metal GPU · Samples 1/2")
+
+    def test_release_waits_for_render_and_keeps_saved_result(self):
+        from threading import Event
+        folder = self.root / "scene"
+        folder.mkdir()
+        for name in ("source.blend", "preview.glb", "preview.json", "blender.log"):
+            (folder / name).touch()
+        server.preview_loaded("scene")
+        self.assertEqual(list(folder.iterdir()), [folder / "source.blend"])
+        ready = Event()
+
+        def simulate(job, work, source):
+            ready.wait(timeout=5)
+            if not source.is_file():
+                raise RuntimeError("Source released too early")
+            (work / "still.png").write_bytes(b"saved")
+
+        with patch.object(server, "cycles", simulate):
+            key = server.render("scene", self.shot)["id"]
+            server.release_scene("scene")
+            with self.assertRaises(server.HTTPException):
+                server.scene_source("scene")
+            ready.set()
+            server.worker.submit(lambda: None).result(timeout=5)
+        self.assertFalse(folder.exists())
+        self.assertFalse((self.root / key).exists())
+        self.assertEqual(server.progress(key)["status"], "done")
+        self.assertEqual(Path(server.asset(key, "still.png").path).read_bytes(), b"saved")

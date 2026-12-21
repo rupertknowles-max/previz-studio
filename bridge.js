@@ -24,13 +24,14 @@ async function localFetch(path, options) {
   }
 }
 
-export async function request(path, body) {
+export async function request(path, body, keepalive = false) {
   const response = await localFetch(
     path,
     body === undefined
       ? {}
       : {
           method: 'POST',
+          keepalive,
           body,
           headers: {
             'X-Stillframe': '1',

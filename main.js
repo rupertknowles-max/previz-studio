@@ -100,7 +100,6 @@ scene.add(house)
 let ratio = 2.39,
   lens = 35,
   dirty = true,
-  custom,
   lightingState,
   subject = house,
   speed = 4
@@ -587,7 +586,16 @@ function sceneDefaults(id, demo = false) {
 }
 openLibrary('house')
 sceneDefaults('house')
+function releaseScene(id) {
+  if (id)
+    request('/api/scenes/' + id + '/release', '{}', true).catch(console.warn)
+}
+window.addEventListener('pagehide', (event) => {
+  if (!event.persisted) releaseScene(subject.sourceId)
+})
+
 function switchSet(obj, name, id = 'house', demo = false) {
+  const old = subject
   prefs.save()
   openLibrary(id)
   const sky = scene.getObjectByName('Desert sky')
@@ -602,6 +610,16 @@ function switchSet(obj, name, id = 'house', demo = false) {
   $('#batchInfo').textContent = 'Saves PNGs to the project’s Renders folder.'
   sceneDefaults(id, demo)
   $('#name').textContent = name
+  if (old !== house && old !== obj) {
+    releaseScene(old.sourceId)
+    old.traverse((o) => {
+      o.geometry?.dispose()
+      for (const m of [o.material].flat().filter(Boolean)) {
+        for (const v of Object.values(m)) if (v?.isTexture) v.dispose()
+        m.dispose()
+      }
+    })
+  }
 }
 function progress(text) {
   $('#progress').hidden = !text
@@ -748,8 +766,9 @@ $('#file').onchange = (e) => {
 }
 async function loadSet(file, handle, previous, restoring = false) {
   setBusy(true)
+  let source
   try {
-    let source, buffer
+    let buffer
     if (!file || /\.blend$/i.test(file.name)) {
       progress(file ? 'Opening ' + file.name : 'Opening Courtyard')
       source = await job(
@@ -758,6 +777,7 @@ async function loadSet(file, handle, previous, restoring = false) {
         progress,
       )
       buffer = await previewBuffer(source.url)
+      request('/api/scenes/' + source.id + '/loaded', '{}').catch(console.warn)
     } else buffer = await file.arrayBuffer()
     const manager = new T.LoadingManager()
     manager.setURLModifier((url) => {
@@ -791,15 +811,6 @@ async function loadSet(file, handle, previous, restoring = false) {
         : JSON.stringify([file.name, file.size, file.lastModified]),
       !file,
     )
-    if (custom)
-      custom.traverse((o) => {
-        o.geometry?.dispose()
-        for (const m of [o.material].flat().filter(Boolean)) {
-          for (const v of Object.values(m)) if (v?.isTexture) v.dispose()
-          m.dispose()
-        }
-      })
-    custom = obj
     if (!file) rememberScene('courtyard')
     else if (restoring) rememberScene(previous.id)
     else {
@@ -824,6 +835,7 @@ async function loadSet(file, handle, previous, restoring = false) {
     }
     return false
   } finally {
+    if (source && subject.sourceId !== source.id) releaseScene(source.id)
     progress()
     setBusy(false)
   }

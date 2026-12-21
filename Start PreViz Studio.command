@@ -40,8 +40,8 @@ previz_studio_listener() {
 }
 
 if pid=$(previz_studio_listener); then
-  echo "PreViz Studio is already running. Restarting clears temporary renders and requires reopening your scene."
-  echo "Saved cameras and batch PNGs are kept. Let any active renders finish first."
+  echo "PreViz Studio is already running. Restarting clears the temporary cache. Refresh the browser to reopen your scene."
+  echo "Saved cameras, renders and metadata are kept. Let any active renders finish first."
   read -r -p "Press R then Return to restart, or Return to reopen the running app: " choice
   if [[ "$choice" != r && "$choice" != R ]]; then
     open "$url"

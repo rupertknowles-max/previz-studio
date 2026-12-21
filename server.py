@@ -7,7 +7,8 @@ import os
 import re
 import shutil
 import subprocess
-import tempfile
+from contextlib import asynccontextmanager
+from threading import Lock
 from typing import Literal
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -19,13 +20,30 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from render_files import output_folder, save_frame
+from session_cache import discard, session_cache
 
 ROOT = Path(__file__).resolve().parent
-scratch = tempfile.TemporaryDirectory(prefix="stillframe-")
-CACHE = Path(scratch.name)
-worker = ThreadPoolExecutor(max_workers=1)
+CACHE = cache_lock = worker = None
+scene_lock = Lock()
 jobs = {}
-app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+guide_batches = {}
+
+
+@asynccontextmanager
+async def lifespan(app):
+    global CACHE, cache_lock, worker
+    with session_cache() as (CACHE, cache_lock):
+        try:
+            # Drain queued Blender work before the cache context deletes its inputs.
+            with ThreadPoolExecutor(max_workers=1) as worker:
+                yield
+        finally:
+            jobs.clear()
+            guide_batches.clear()
+            CACHE = cache_lock = worker = None
+
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 
 
@@ -55,9 +73,11 @@ def blender(folder, source, script, output):
         "--disable-autoexec", str(source), "-t", str(min(8, os.cpu_count() or 4)), "--python-exit-code", "1",
         "--python", str(ROOT / "scripts" / script), "--", str(output)
     ]
+    # Keep the session locked if the server dies before Blender exits.
+    inherited = (cache_lock.fileno(),) if cache_lock and os.name == "posix" else ()
     with (folder / "blender.log").open("wb") as log:
         subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, cwd=folder,
-                       check=True, timeout=3600)
+                       check=True, timeout=3600, pass_fds=inherited)
 
 
 def render_attempt(folder, source):
@@ -93,6 +113,17 @@ def save_cycles(work, output, shot, number=None):
     return save_frame(output, (work / "still.png").read_bytes(), "cycles", number, metadata)
 
 
+def report_failure(folder, exc):
+    # Keep diagnostics in the server terminal before discarding the job files.
+    print(f"Blender job {folder.name}: {exc}", flush=True)
+    try:
+        with (folder / "blender.log").open("rb") as log:
+            log.seek(max(0, log.seek(0, os.SEEK_END) - 2048))
+            print(log.read().decode(errors="replace"), flush=True)
+    except OSError:
+        pass
+
+
 def run(folder, source, preview, shot=None):
     job = jobs[folder.name]
     try:
@@ -106,16 +137,18 @@ def run(folder, source, preview, shot=None):
             job["status"] = "Saving PNG"
             output = output_folder(ROOT, shot.modelName)
             image = save_cycles(folder, output, shot)
-            shutil.copyfile(image, folder / "still.png")
             job.update(output=str(output), filename=image.name, url=f"/api/jobs/{folder.name}/still.png")
         job["status"] = "done"
     except Exception as exc:
-        print(f"Blender job {folder}: {exc}", flush=True)
+        report_failure(folder, exc)
         job["error"] = ("Blender could not open the set. Check the file and Blender installation."
                         if preview else "Cycles failed. See the Blender log in the local server terminal.")
         if job["status"] == "Saving PNG":
             job["error"] = "Could not save the render in the project’s Renders folder."
         job["status"] = "error"
+    finally:
+        if not preview or job.get("error"):
+            discard(folder)
 
 
 def new_job():
@@ -127,6 +160,14 @@ def new_job():
 @app.post("/api/import")
 async def load(request: Request, demo: bool = False):
     folder = new_job()
+    try:
+        return await import_scene(request, folder, demo)
+    except BaseException:
+        discard(folder)
+        raise
+
+
+async def import_scene(request, folder, demo):
     source = folder / "source.blend"
     digest = hashlib.sha256()
     if demo:
@@ -179,6 +220,24 @@ def scene_source(scene_id):
     return CACHE / scene_id / "source.blend"
 
 
+@app.post("/api/scenes/{scene_id}/release")
+def release_scene(scene_id: str):
+    with scene_lock:
+        source = scene_source(scene_id)
+        jobs.pop(scene_id)
+        # The single worker processes this after every render using this source.
+        worker.submit(discard, source.parent)
+    return {"released": True}
+
+
+@app.post("/api/scenes/{scene_id}/loaded")
+def preview_loaded(scene_id: str):
+    folder = scene_source(scene_id).parent
+    for name in ("preview.glb", "preview.json", "blender.log"):
+        (folder / name).unlink(missing_ok=True)
+    return {"loaded": True}
+
+
 def prepare_shot(folder, shot):
     size = [math.floor(shot.resolution * min(1, aspect) + .5) for aspect in (shot.ratio, 1/shot.ratio)]
     params = shot.model_dump(exclude={"metadata", "modelName"})
@@ -189,11 +248,16 @@ def prepare_shot(folder, shot):
 
 @app.post("/api/render/{scene_id}")
 def render(scene_id: str, shot: Shot):
-    source = scene_source(scene_id)
-    folder = new_job()
-    size = prepare_shot(folder, shot)
-    jobs[folder.name] = {"status": "Queued", "size": size}
-    worker.submit(run, folder, source, False, shot)
+    with scene_lock:
+        source = scene_source(scene_id)
+        folder = new_job()
+        try:
+            size = prepare_shot(folder, shot)
+            jobs[folder.name] = {"status": "Queued", "size": size}
+            worker.submit(run, folder, source, False, shot)
+        except Exception:
+            discard(folder)
+            raise
     return {"id": folder.name}
 
 
@@ -214,10 +278,12 @@ def run_batch(folder, source, shots, output):
             cycles(job, work, source)
             job["status"] = "Saving PNG"
             save_cycles(work, output, shot, shot.number)
-            (work / "still.png").unlink()
         except Exception as exc:
-            print(f"Batch render {work}: {exc}", flush=True)
+            report_failure(work, exc)
             failed.append(shot.number)
+        finally:
+            discard(work)
+    discard(folder)
     job.update(failed=failed, status="done")
 
 
@@ -231,9 +297,6 @@ def create_output(model):
 class Guides(BaseModel):
     modelName: str
     frames: dict[str, dict | None] = Field(min_length=1)
-
-
-guide_batches = {}
 
 
 @app.post("/api/guides")
@@ -270,25 +333,29 @@ async def save_guide(batch_id: str, number: int,
 
 @app.post("/api/batch/{scene_id}")
 def batch(scene_id: str, shots: list[SavedShot]):
-    source = scene_source(scene_id)
     if not shots or len({shot.number for shot in shots}) != len(shots):
         raise HTTPException(400, "Choose saved cameras with unique numbers.")
-    folder = new_job()
-    output = create_output(shots[0].modelName)
-    jobs[folder.name] = {"status": "Queued", "total": len(shots), "output": str(output)}
-    worker.submit(run_batch, folder, source, sorted(shots, key=lambda shot: shot.number), output)
+    with scene_lock:
+        source = scene_source(scene_id)
+        output = create_output(shots[0].modelName)
+        folder = new_job()
+        jobs[folder.name] = {"status": "Queued", "total": len(shots), "output": str(output)}
+        worker.submit(run_batch, folder, source, sorted(shots, key=lambda shot: shot.number), output)
     return {"id": folder.name}
 
 
 @app.get("/api/jobs/{job_id}")
 def progress(job_id: str):
-    if job_id not in jobs:
+    state = jobs.get(job_id, {}).copy()
+    if not state:
         raise HTTPException(404, "Job expired. Reopen your set.")
-    state = jobs[job_id].copy()
     work = CACHE / job_id / state.get("batch_camera", "")
     device = work / "device.txt"
-    if state["status"] == "Rendering in Cycles" and device.exists():
-        backend = device.read_text()
+    if state["status"] == "Rendering in Cycles":
+        try:
+            backend = device.read_text()
+        except FileNotFoundError:
+            backend = None
         if backend:
             state["status"] += " · " + ("Metal GPU" if backend == "METAL" else "CPU")
     if state["status"].startswith(("Rendering in Cycles", "Retrying Cycles")):
@@ -311,9 +378,17 @@ def progress(job_id: str):
 
 @app.get("/api/jobs/{job_id}/{asset}")
 def asset(job_id: str, asset: str):
-    if jobs.get(job_id, {}).get("url") != f"/api/jobs/{job_id}/{asset}":
+    job = jobs.get(job_id, {})
+    if job.get("url") != f"/api/jobs/{job_id}/{asset}":
         raise HTTPException(404)
-    return FileResponse(CACHE / job_id / asset)
+    path = CACHE / job_id / asset
+    if asset == "still.png":
+        path = Path(job["output"]) / job["filename"]
+        if not path.resolve().is_relative_to((ROOT / "Renders").resolve()):
+            raise HTTPException(404)
+    if not path.is_file():
+        raise HTTPException(404)
+    return FileResponse(path)
 
 
 if __name__ == "__main__":
