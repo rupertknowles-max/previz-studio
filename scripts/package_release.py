@@ -14,6 +14,7 @@ FILES = [
     "server.py", "session_cache.py", "project_files.py", "render_files.py",
     "samples/Courtyard.blend", "scripts/render.py", "scripts/export_glb.py",
     "licenses/inter.txt", "licenses/lucide.txt", "licenses/three.txt",
+    "docs/screenshots/framing.jpg", "docs/screenshots/saved-cameras.jpg",
 ]
 
 

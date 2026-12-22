@@ -1,12 +1,26 @@
 # PreViz Studio
 
-Compose camera angles in a 3D set and export consistent stills for image and video generation. Use the viewport for quick framing, colour and depth guides, or render the original Blender set with Cycles. PreViz Studio runs locally for one user and works with trusted, static scenes.
+PreViz Studio helps directors and creative teams plan shots in a 3D set before spending time and generation credits on AI images or video.
 
 [Mac releases](https://github.com/rupertknowles-max/previz-studio/releases) · [Release notes](CHANGELOG.md) · [Project recovery](#project-files-and-recovery) · [Testing and maintenance](#testing-and-maintenance)
 
-Use a WebGL 2 browser. The full local app requires Python 3.10+ and Blender with Cycles and the glTF exporter. Local tests use Blender 5.3.1 on macOS. The Linux workflow targets Blender 4.3.2 and Python 3.12.
+## Introduction
+
+Imagine a sequence that opens on a house at sunset, then cuts closer to the living room. In PreViz Studio, you can frame both shots in the same set, keep the sun in the same position and export a reference image for each beat. The artist generating the video gets a visual guide to where the pool, windows and furniture belong across takes.
+
+![Desert House at sunset in a 35 mm widescreen view, with camera position and time of day controls](docs/screenshots/framing.jpg)
+
+**Reduce the cost of revisions.** Try different lenses, camera positions and aspect ratios in the live viewport. A director or client can review the framing while a change is still as simple as moving the camera. Once the team agrees, export colour or depth guides for generation.
+
+**Keep shots consistent across takes.** Save each view with a name and direction for the next take. If the team wants a new performance with the same framing, recall the saved camera and reuse its reference. This gives the generation tool a consistent starting point, though the final output can still vary.
+
+![Saved cameras for Desert House with 35 mm, 50 mm and 85 mm views and the 85 mm detail selected](docs/screenshots/saved-cameras.jpg)
+
+**Simplify handoffs.** For Blender scenes, render the saved cameras in one batch. Each PNG comes with a JSON file containing the shot name, notes, camera position and lens. Another artist can see how the shot was framed and what the director wanted to change.
 
 ## Mac quick start
+
+PreViz Studio runs locally for one user and works with trusted, static scenes. Use a WebGL 2 browser. The full local app requires Python 3.10+ and Blender with Cycles and the glTF exporter. Local tests use Blender 5.3.1 on macOS. The Linux workflow targets Blender 4.3.2 and Python 3.12.
 
 1. Install Blender in Applications and Python 3.10 or later. Download the attached `PreViz-Studio-<version>.zip` from the release. GitHub's source archives require the build steps below.
 2. Unzip into a writable local folder and double-click **Start PreViz Studio.command**. The first launch downloads Python packages into a private `.venv` folder. Node.js is only needed for development.
