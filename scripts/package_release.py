@@ -10,7 +10,7 @@ VERSION = json.loads((ROOT / "package.json").read_text())["version"]
 NAME = f"PreViz-Studio-Lite-{VERSION}"
 LAUNCHER = "Start PreViz Studio Lite.command"
 FILES = [
-    LAUNCHER, "LITE.md", "CHANGELOG.md", "dist-lite/index.html",
+    LAUNCHER, "dist-lite/index.html",
     "lite_server.py", "scripts/export_glb.py",
 ]
 
@@ -22,8 +22,6 @@ def package():
         raise ValueError("Package and lockfile versions must agree")
     if os.getenv("GITHUB_REF_TYPE") == "tag" and os.getenv("GITHUB_REF_NAME") != f"v{VERSION}":
         raise ValueError("The tag must match the app version")
-    if f"## {VERSION}\n" not in (ROOT / "CHANGELOG.md").read_text():
-        raise ValueError("Missing release notes")
     output = ROOT / "releases" / f"{NAME}.zip"
     output.parent.mkdir(exist_ok=True)
     with ZipFile(output, "w", ZIP_DEFLATED) as archive:

@@ -1,6 +1,6 @@
 # PreViz Studio Lite 2.0
 
-[Download for Mac · v2.0.0](https://github.com/rupertknowles-max/previz-studio/releases/download/v2.0.0/PreViz-Studio-Lite-2.0.0.zip) · [Release notes](CHANGELOG.md) · [Quick start](LITE.md)
+[Download for Mac · v2.0.0](https://github.com/rupertknowles-max/previz-studio/releases/download/v2.0.0/PreViz-Studio-Lite-2.0.0.zip) · [Install on macOS](#install-on-macos) · [Capture your first shot](#capture-your-first-shot)
 
 Plan a shot in a 3D set, compare lenses and capture a clean reference image for a storyboard or an AI video prompt. Lite opens Blender scenes directly using Blender installed on your Mac. Three.js draws the live view and captures PNGs up to 4K.
 

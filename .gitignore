@@ -12,3 +12,15 @@ Renders/
 Projects/
 releases/
 dist-lite/
+
+# Local project notes
+/AGENTS.md
+/CAMERA-MOTION.md
+/CHANGELOG.md
+/LITE.md
+/LIGHT.md
+/agents.md
+/camera-motion.md
+/changelog.md
+/lite.md
+/light.md

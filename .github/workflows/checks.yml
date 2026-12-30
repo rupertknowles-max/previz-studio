@@ -62,5 +62,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           zip="PreViz-Studio-Lite-${GITHUB_REF_NAME#v}.zip"
-          unzip -p "$zip" '*/CHANGELOG.md' | awk '/^## / && ++n == 2 {exit} n == 1 {print}' > notes.md
-          gh release create "$GITHUB_REF_NAME" "$zip" --verify-tag --title "PreViz Studio Lite $GITHUB_REF_NAME" --notes-file notes.md
+          gh release create "$GITHUB_REF_NAME" "$zip" --verify-tag \
+            --title "PreViz Studio Lite $GITHUB_REF_NAME" \
+            --notes "Download **$zip** for Mac. Unzip the entire folder and double-click **Start PreViz Studio Lite.command**. [Installation and controls](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/README.md)"
