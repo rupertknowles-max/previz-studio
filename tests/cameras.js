@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import pkg from '../package.json' with { type: 'json' }
 import { chromium } from 'playwright'
 
 let browser
@@ -11,7 +12,7 @@ after(() => browser?.close())
 
 // Serve the built app entirely in-process. Never touch a user's server or files.
 const origin = 'http://127.0.0.1:8123/'
-const html = await readFile(new URL('../dist/index.html', import.meta.url))
+const html = await readFile(new URL('../dist-lite/index.html', import.meta.url))
 async function setup(t) {
   const context = await browser.newContext({
     viewport: { width: 1000, height: 680 },
@@ -29,12 +30,6 @@ async function setup(t) {
     const path = new URL(route.request().url()).pathname
     if (path === '/')
       return route.fulfill({ body: html, contentType: 'text/html' })
-    if (path === '/api/health')
-      return route.fulfill({ json: { exports: true } })
-    if (path === '/api/guides')
-      return route.fulfill({ json: { id: 'test', output: 'Renders/Test/001' } })
-    if (path.startsWith('/api/guides/test/'))
-      return route.fulfill({ json: { saved: true } })
     return route.abort()
   })
   return async (init, data) => {
@@ -44,6 +39,13 @@ async function setup(t) {
     await ready(page)
     return page
   }
+}
+
+async function jsonDownload(page) {
+  const file = await page.waitForEvent('download', (item) =>
+    item.suggestedFilename().endsWith('.json'),
+  )
+  return JSON.parse(await readFile(await file.path(), 'utf8'))
 }
 
 const ready = (p) => p.waitForSelector('#scene:enabled')
@@ -133,15 +135,17 @@ test('equivalent orientations keep the selected shot and metadata after reload',
   )
   await p.click('#grid')
   const enabled = (await p.getAttribute('#grid', 'aria-pressed')) === 'true'
-  const submitted = p.waitForRequest(origin + 'api/guides')
+  await p.click('#adjust')
+  await p.check('#saveMetadata')
+  await p.click('#cameras')
+  const submitted = jsonDownload(p)
   await p.click('#render')
-  const plan = (await submitted).postDataJSON()
-  const frame = plan.frames['1-viewport']
+  const frame = await submitted
+  assert.equal(frame.version, pkg.version)
   assert.equal(frame.composition.viewportOverlays.enabled, enabled)
   assert.equal(frame.render.longEdge, 1280)
   assert.equal(frame.lighting.timeOfDay, await p.textContent('output'))
   const camera = frame.camera
-  assert.equal(plan.cameraNames[1], 'Turn')
   assert.equal(camera.notes, 'Hold for two beats')
   assert.equal(camera.name, 'Turn')
   assert.equal(camera.number, 1)
@@ -275,20 +279,15 @@ test('project save, restore, model warning and rollback protection', async (t) =
   await p.click('#help')
   await p.waitForSelector('#shortcuts[open]')
   await p.click('#close')
-  let saved, backup
-  await p.route('**/api/projects*', (route) => {
-    const req = route.request()
-    if (req.url().includes('?backup')) backup = req.postDataJSON()
-    else saved = req.postDataJSON()
-    return route.fulfill({ json: { path: 'Projects/Test/Test.previz.json' } })
-  })
   await start(p)
   await p.fill('#cameraName', 'Entry')
   await p.fill('#cameraNotes', 'Door opens')
   await submit(p)
   await p.click('#adjust')
   await p.click('#projectFiles summary')
+  const project = jsonDownload(p)
   await p.click('#saveProject')
+  const saved = await project
   await ready(p)
   assert.equal(saved.cameras.views[0].name, 'Entry')
   assert.equal(saved.cameras.views[0].notes, 'Door opens')
@@ -301,7 +300,7 @@ test('project save, restore, model warning and rollback protection', async (t) =
   await upload({ ...saved, cameras: { next: 1, views: [{}] } })
   await ready(p)
   assert.match(await p.textContent('#projectStatus'), /Invalid project/)
-  assert.equal(backup, undefined)
+  assert.equal(await p.isVisible('#restoreProject'), false)
   saved.model.name = 'Earlier revision'
   saved.settings.fields.resolution = '1280'
   saved.settings.pose.lens = 50
@@ -316,9 +315,10 @@ test('project save, restore, model warning and rollback protection', async (t) =
   assert.match(await p.textContent('#projectStatus'), /another tab/)
   assert.equal((await names(p)).length, 2)
   await upload(saved)
+  const backup = jsonDownload(p)
   await p.click('#confirmRestore')
   await ready(p)
-  assert.equal(backup.cameras.views.length, 2)
+  assert.equal((await backup).cameras.views.length, 2)
   assert.deepEqual(await names(p), ['Entry'])
   await reload(p)
   assert.equal(await p.inputValue('#resolution'), '1280')
@@ -441,7 +441,7 @@ test('held movement, pan, look, dolly and Shift acceleration', async (t) => {
   }
 })
 
-test('panel shortcuts, fullscreen, guides, framing menus and P render settings', async (t) => {
+test('panel shortcuts, fullscreen, guides, framing menus and P capture settings', async (t) => {
   const open = await setup(t)
   const p = await open()
   await p.keyboard.press('c')
@@ -449,6 +449,7 @@ test('panel shortcuts, fullscreen, guides, framing menus and P render settings',
   await p.keyboard.press('i')
   assert.equal(await p.isVisible('#shots'), false)
   assert.equal(await p.isVisible('#inspector'), true)
+  await p.check('#saveMetadata')
   await p.selectOption('#style', 'depth')
   await p.selectOption('#resolution', '1280')
   await p.keyboard.press('Escape')
@@ -463,9 +464,9 @@ test('panel shortcuts, fullscreen, guides, framing menus and P render settings',
   const grid = await p.getAttribute('#grid', 'aria-pressed')
   await p.keyboard.press('g')
   assert.notEqual(await p.getAttribute('#grid', 'aria-pressed'), grid)
-  const submission = p.waitForRequest(origin + 'api/guides')
+  const submission = jsonDownload(p)
   await p.keyboard.press('p')
-  const frame = (await submission).postDataJSON().frames['0-depth']
+  const frame = await submission
   assert.equal(frame.camera.lensMm, 50)
   assert.equal(frame.composition.aspectRatio, '16:9')
   assert.equal(frame.composition.height, 720)

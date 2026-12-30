@@ -47,7 +47,6 @@ test('Lite opens offline, captures PNGs and restores a GLB without a service', a
     'Desert House', 'Open GLB…',
   ])
   await page.click('#adjust')
-  assert.equal(await page.isVisible('#blendHelp'), false)
   assert.equal(await page.locator('#style option[value=cycles]').count(), 0)
   assert.equal(await page.isChecked('#saveMetadata'), false)
   await page.selectOption('#resolution', '1280')

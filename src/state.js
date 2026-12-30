@@ -3,7 +3,6 @@ import { aspectRatio } from './camera/projection.js'
 // One instance per viewport. Saved views use Euler angles, while browser
 // sessions and portable project poses store the equivalent quaternion.
 export const nameLimit = 40
-export const enableAllPreviews = false
 export function createStudio(camera, subject) {
   return {
     subject,
@@ -52,19 +51,11 @@ export function createStudio(camera, subject) {
       return {
         style: f.style,
         resolution: +f.resolution,
-        samples: +f.quality,
-        quality: { 2: 'Draft', 16: 'Standard', 64: 'High' }[f.quality],
-        denoise: f.denoise,
         original: f.lightingMode === 'original',
         exposure: +f.exposure,
         contrast: f.contrast / 100,
         ao: f.ao,
         range: +f.depthRange,
-        all:
-          enableAllPreviews &&
-          !!this.subject.sourceId &&
-          f.style !== 'cycles' &&
-          f.allGuides,
         saveMetadata: f.saveMetadata,
         viewer: this.viewer,
         environment: this.environment,

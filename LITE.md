@@ -1,4 +1,4 @@
-# PreViz Studio Lite for Mac
+# PreViz Studio Lite 2.0 for Mac
 
 1. Install Blender in Applications. Lite uses Blender's included Python and glTF exporter. No separate Python installation or internet connection is needed.
 2. Unzip the whole package and double-click **Start PreViz Studio Lite.command**. Keep the Terminal window open while using Lite. The launcher opens your browser at http://127.0.0.1:8011/.
@@ -13,4 +13,4 @@ To stop Lite, press Control-C in Terminal. Double-click the launcher to reopen i
 
 Lite accepts a single trusted .blend up to 512 MiB. The original stays unchanged. A local helper makes a temporary scene preview, then removes the temporary files. The browser can retain a local copy to reopen recent scenes. Files stay on your Mac.
 
-The preview uses visible static geometry and the active perspective camera's starting pose where available. **Project → Lighting** lets you switch between studio lighting and an approximation of the Blender lights. External textures or linked libraries may be missing if they depend on relative paths. Packed resources travel with the scene. Procedural materials, animation and effects can look different. Capture uses Three.js. Cycles and batch rendering require the full edition.
+The preview uses visible static geometry and the active perspective camera's starting pose where available. **Project → Lighting** lets you switch between studio lighting and an approximation of the Blender lights. External textures or linked libraries may be missing if they depend on relative paths. Packed resources travel with the scene. Procedural materials, animation and effects can look different. Capture uses Three.js.

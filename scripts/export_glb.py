@@ -12,8 +12,7 @@ if destination.suffix.lower() != ".glb":
     raise ValueError("Expected a .glb destination")
 if destination.exists() or destination.with_suffix(".json").exists():
     raise FileExistsError(destination)
-# Only the disposable preview process resamples large textures. Cycles
-# reopens the untouched source, including packed full-resolution images.
+# Resample large textures only in the temporary preview.
 for image in bpy.data.images:
     if image.source == "FILE" and image.type == "IMAGE":
         width, height = image.size

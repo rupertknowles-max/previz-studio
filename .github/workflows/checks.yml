@@ -27,7 +27,6 @@ jobs:
       - name: Install dependencies
         run: |
           npm ci
-          python -m pip install -r requirements.txt
           npx playwright install --with-deps --only-shell chromium
       - name: Install Blender
         working-directory: ${{ runner.temp }}
@@ -43,7 +42,7 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: mac-package
-          path: releases/PreViz-Studio-*.zip
+          path: releases/PreViz-Studio-Lite-*.zip
           if-no-files-found: error
           retention-days: 14
 
@@ -62,6 +61,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          zip="PreViz-Studio-${GITHUB_REF_NAME#v}.zip"
+          zip="PreViz-Studio-Lite-${GITHUB_REF_NAME#v}.zip"
           unzip -p "$zip" '*/CHANGELOG.md' | awk '/^## / && ++n == 2 {exit} n == 1 {print}' > notes.md
-          gh release create "$GITHUB_REF_NAME" "$zip" "PreViz-Studio-Lite-${GITHUB_REF_NAME#v}.zip" --verify-tag --title "PreViz Studio $GITHUB_REF_NAME" --notes-file notes.md
+          gh release create "$GITHUB_REF_NAME" "$zip" --verify-tag --title "PreViz Studio Lite $GITHUB_REF_NAME" --notes-file notes.md

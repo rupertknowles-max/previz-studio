@@ -6,7 +6,7 @@ import { nameLimit } from '../state.js'
 import { createElement, StickyNote, Trash2 } from 'lucide'
 export function cameraPanel(
   state,
-  { canvas, draw, setFraming, toggleSidebar, resolutionName, prefs },
+  { canvas, draw, setFraming, toggleSidebar, prefs },
 ) {
   const { camera } = state
   const list = $('#list')
@@ -228,14 +228,7 @@ export function cameraPanel(
         button.ariaCurrent = String(match)
     }
   }
-  function updateBatch() {
-    const count = state.library.views.length
-    $('#batch').disabled = !count || $('#render').disabled
-    $('#batch').textContent =
-      'Render all · ' + resolutionName() + ' (' + count + ')'
-  }
   function showViews() {
-    updateBatch()
     list.replaceChildren()
     $('#empty').hidden = state.library.views.length > 0
     for (const view of state.library.views) {
@@ -274,5 +267,5 @@ export function cameraPanel(
     displayLibrary(data)
     changes?.postMessage(state.sceneKey)
   }
-  return { restored, openLibrary, markCurrent, currentCamera, updateBatch }
+  return { restored, openLibrary, markCurrent, currentCamera }
 }

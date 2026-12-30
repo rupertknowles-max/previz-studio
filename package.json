@@ -1,19 +1,19 @@
 {
   "name": "previz-studio",
-  "version": "1.1.0",
-  "description": "Virtual camera and reference renders for Blender and GLB scenes",
+  "version": "2.0.0",
+  "description": "PreViz Studio Lite — virtual camera and Three.js capture for Blender and GLB scenes",
   "scripts": {
     "dev": "vite",
-    "package:lite": "npm run build:lite && python3 scripts/package_release.py --lite",
-    "build:lite": "vite build --mode lite",
-    "test:lite": "npm run build:lite && node --test tests/lite.js",
     "build": "vite build",
+    "build:lite": "npm run build",
     "preview": "vite preview",
+    "start": "bash \"Start PreViz Studio Lite.command\"",
     "test": "node tests/projection.js",
-    "start": "npm run build && python server.py",
     "test:cameras": "npm run build && node --test tests/cameras.js",
-    "check": "bash -n \"Start PreViz Studio.command\" && npm run test:cameras && npm run test:lite && bash -n \"Start PreViz Studio Lite.command\" && node --test tests/lite_blender.js && python scripts/package_release.py --lite && npm test && PREVIZ_TEST_CYCLES=1 python -m unittest discover -s tests && python scripts/package_release.py && python tests/package_smoke.py",
-    "package": "npm run build && python scripts/package_release.py"
+    "test:lite": "npm run build && node --test tests/lite.js",
+    "check": "bash -n \"Start PreViz Studio Lite.command\" && npm run build && node --test --test-concurrency=1 tests/cameras.js tests/lite.js tests/lite_blender.js && npm test && python3 scripts/package_release.py",
+    "package": "npm run build && python3 scripts/package_release.py",
+    "package:lite": "npm run package"
   },
   "repository": {
     "type": "git",

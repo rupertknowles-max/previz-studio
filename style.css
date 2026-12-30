@@ -108,14 +108,12 @@ svg.lucide-chevron-down {
   width: 21px;
   height: 21px;
 }
-#batch,
 #render {
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 650;
   padding: 0 18px;
 }
-#batch:enabled:hover,
 #render:hover {
   background: #89ecd2;
 }
@@ -553,19 +551,6 @@ main,
   color: inherit;
   font-size: 11px;
 }
-#batch {
-  width: 100%;
-  justify-content: center;
-}
-#batchInfo {
-  margin-top: 8px;
-  color: #adaeb4;
-  font-size: 12px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-  max-height: 7.5em;
-  overflow: auto;
-}
 #list:empty {
   display: none;
 }
@@ -690,33 +675,6 @@ main,
     transform: rotate(360deg);
   }
 }
-#result {
-  width: min(1100px, 96vw);
-  padding: 12px 20px 20px;
-}
-#result h2 {
-  margin: 0;
-}
-#still {
-  display: block;
-  width: 100%;
-  max-height: 68vh;
-  object-fit: contain;
-  background: #101012;
-  margin: 12px 0 18px;
-}
-#download {
-  background: var(--accent);
-  color: var(--on-accent);
-  border-radius: 7px;
-  font-weight: 600;
-  text-decoration: none;
-  padding: 10px 14px;
-}
-#details {
-  font-size: 13px;
-  color: #ccc;
-}
 button:disabled {
   opacity: 0.64;
   cursor: wait;
@@ -801,36 +759,8 @@ button:disabled {
     padding-inline: 5vw;
   }
 }
-#connection {
-  line-height: 1.55;
-}
-#connection div {
-  margin: 14px 0;
-}
-#connection strong {
-  display: inline;
-  font: inherit;
-  font-weight: 600;
-  letter-spacing: normal;
-}
-#connection a {
-  color: var(--accent);
-}
-#connection button {
-  margin-left: auto;
-  background: #393f42;
-  padding: 0 16px;
-}
-
 #inspector [hidden] {
   display: none;
-}
-#batchSettings {
-  color: var(--accent);
-  font-size: 12px;
-  padding: 0;
-  height: 24px;
-  margin-bottom: 6px;
 }
 #depthControls {
   display: grid;
@@ -839,30 +769,14 @@ button:disabled {
 #modeHelp {
   line-height: 1.5;
 }
-#batchPanel {
-  flex: none;
-  border-top: 1px solid #34393c;
-  padding-top: 10px;
-}
 @media (max-height: 590px) {
   #shots {
     padding-block: 6px;
     gap: 6px;
   }
   #dismiss,
-  #save,
-  #batch {
+  #save {
     height: 32px;
-  }
-  #batchPanel {
-    padding-top: 4px;
-  }
-  #batchSettings {
-    margin-bottom: 2px;
-  }
-  #batchInfo {
-    margin-top: 4px;
-    max-height: 3em;
   }
 }
 .time[hidden],

@@ -1,6 +1,4 @@
-import { localService } from '../edition.js'
 import { cameraLibrary } from '../camera/storage.js'
-import { request } from '../bridge.js'
 
 const $ = (selector) => document.querySelector(selector)
 const vector = (v, n) =>
@@ -94,9 +92,7 @@ function confirmRestore(file, target) {
     '” onto “' +
     target.model.name +
     '”? This replaces the current cameras and settings. ' +
-    (localService
-      ? 'A backup will be saved first.'
-      : 'A backup download will start first.')
+    'A backup download will start first.'
   $('#confirmRestore').onclick = () => dialog.close('restore')
   $('#cancelRestore').onclick = () => dialog.close('cancel')
   dialog.returnValue = ''
@@ -136,13 +132,6 @@ export function projectFiles({
     })
   }
   async function write(data, backup = false) {
-    if (localService) {
-      const result = await request(
-        '/api/projects' + (backup ? '?backup=true' : ''),
-        JSON.stringify(data),
-      )
-      return 'Saved to ' + result.path
-    }
     const name = data.model.name.replace(/[^\p{L}\p{N}_-]/gu, '-').slice(0, 40)
     download(
       new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),

@@ -1,16 +1,9 @@
-import { lite, liteBlender } from '../edition.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createElement, X } from 'lucide'
 import { fingerprint } from '../rendering/metadata.js'
 import { setupSet } from '../rendering/preview.js'
-import {
-  request,
-  job,
-  previewBuffer,
-  showConnectionHelp,
-  convertBlend,
-} from '../bridge.js'
+import { canOpenBlend, convertBlend } from '../bridge.js'
 import { $, menu, notify, progress, inspector, panelKey } from '../ui/dom.js'
 import { popup } from '../ui/toolbar.js'
 import {
@@ -35,27 +28,19 @@ export function sceneLoader(
     openLibrary,
   },
 ) {
-  function sceneDefaults(id, demo = false) {
+  function sceneDefaults(id) {
     const lights = !!state.subject.shot?.lights?.length
     prefs.load(id, {
-      resolution: state.subject.sourceId ? '1920' : '3840',
+      resolution: '3840',
       depthRange: state.subject === house ? '60' : '12',
       lightingMode: 'studio',
       exposure: lights ? '-1' : '0',
-      hour: demo ? '840' : '1050',
+      hour: '1050',
     })
     inspector.scrollTop = 0
   }
   sceneDefaults('house')
-  function releaseScene(id) {
-    if (!lite && id)
-      request('/api/scenes/' + id + '/release', '{}', true).catch(console.warn)
-  }
-  window.addEventListener('pagehide', (event) => {
-    if (!event.persisted) releaseScene(state.subject.sourceId)
-  })
-
-  function switchSet(obj, name, id = 'house', demo = false) {
+  function switchSet(obj, name, id = 'house') {
     const old = state.subject
     prefs.save()
     const sky = scene.getObjectByName('Desert sky')
@@ -65,16 +50,13 @@ export function sceneLoader(
     scene.remove(state.subject)
     scene.add(obj)
     state.subject = obj
-    $('#batchPanel').hidden = !obj.sourceId
     preview.clear()
-    $('#batchInfo').textContent = 'Saves PNGs to the project’s Renders folder.'
-    sceneDefaults(id, demo)
+    sceneDefaults(id)
     $('#projectStatus').textContent =
       'Save cameras and settings to a .previz.json file. Keep the model separately.'
     const ready = openLibrary(id)
     $('#name').textContent = name
     if (old !== house && old !== obj) {
-      releaseScene(old.sourceId)
       old.traverse((o) => {
         o.geometry?.dispose()
         for (const m of [o.material].flat().filter(Boolean)) {
@@ -85,7 +67,6 @@ export function sceneLoader(
     }
     return ready
   }
-  const canOpenBlend = !lite || liteBlender
   let recent = []
   async function refreshRecent() {
     const files = await recentFiles()
@@ -109,7 +90,6 @@ export function sceneLoader(
       const last = localStorage.getItem(lastSceneKey)
       await refreshRecent().catch(() => {})
       if (last === 'house') return
-      if (!lite && last === 'courtyard') return await loadSet()
       // Before session restore was added, only the recent list was recorded.
       const item = last ? recent.find((entry) => entry.id === last) : recent[0]
       if (!item) return
@@ -214,7 +194,6 @@ export function sceneLoader(
     '#scene',
     [
       'Desert House',
-      ...(!lite ? ['Courtyard · Blender'] : []),
       ...(canOpenBlend ? ['Open .blend…'] : []),
       'Open GLB…',
     ],
@@ -225,8 +204,7 @@ export function sceneLoader(
         await switchSet(house, s)
         setBusy(false)
         rememberScene('house')
-      } else if (s === 'Courtyard · Blender') loadSet()
-      else {
+      } else {
         pickScene(s === 'Open GLB…' ? '.glb' : '.blend', $('#file'), loadSet)
       }
     },
@@ -239,7 +217,7 @@ export function sceneLoader(
   }
   async function loadSet(file, handle, previous, restoring = false) {
     const blend = /\.blend$/i.test(file?.name)
-    if (lite && !(liteBlender && blend) && !/\.glb$/i.test(file?.name)) {
+    if (!(canOpenBlend && blend) && !/\.glb$/i.test(file?.name)) {
       notify('Choose a self-contained .glb file for PreViz Studio Lite.')
       return false
     }
@@ -247,19 +225,11 @@ export function sceneLoader(
     let source
     try {
       let buffer
-      if (liteBlender && blend) {
+      if (blend) {
         progress('Opening ' + file.name + ' in Blender…')
         const result = await convertBlend(file)
         source = result.source
         buffer = result.buffer
-      } else if (!lite && (!file || blend)) {
-        progress(file ? 'Opening ' + file.name : 'Opening Courtyard')
-        source = await job(
-          '/api/import' + (file ? '' : '?demo=true'),
-          file ?? new Blob(),
-          progress,
-        )
-        buffer = await previewBuffer(source.url)
       } else buffer = await file.arrayBuffer()
       const manager = new T.LoadingManager()
       manager.setURLModifier((url) => {
@@ -280,27 +250,20 @@ export function sceneLoader(
         if (o.isMesh) o.castShadow = o.receiveShadow = true
       })
       obj.updateMatrix()
-      obj.modelName = file?.name ?? 'Courtyard.blend'
+      obj.modelName = file.name
       obj.fingerprint = source?.key ?? (await fingerprint(buffer))
       if (source) {
-        obj.sourceId = source.id
         obj.shot = source.camera
         setupSet(obj, source.camera || {})
       }
       await switchSet(
         obj,
-        file?.name ?? 'Courtyard · Blender',
+        file.name,
         source
           ? 'blend:' + source.key
           : JSON.stringify([file.name, file.size, file.lastModified]),
-        !file,
       )
-      if (source?.id)
-        request('/api/scenes/' + source.id + '/loaded', '{}').catch(
-          console.warn,
-        )
-      if (!file) rememberScene('courtyard')
-      else if (restoring) rememberScene(previous.id)
+      if (restoring) rememberScene(previous.id)
       else {
         try {
           const id = await rememberFile(file, handle, previous)
@@ -317,14 +280,10 @@ export function sceneLoader(
       return true
     } catch (error) {
       console.error(error)
-      if (!showConnectionHelp(error)) {
-        if (!(liteBlender && blend) && previous && !restoring) reconnect(previous, error)
-        else notify(error.message || 'Could not load the set.')
-      }
+      if (!blend && previous && !restoring) reconnect(previous, error)
+      else notify(error.message || 'Could not load the set.')
       return false
     } finally {
-      if (source && state.subject.sourceId !== source.id)
-        releaseScene(source.id)
       progress()
       setBusy(false)
     }

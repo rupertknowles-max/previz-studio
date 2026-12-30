@@ -49,7 +49,7 @@ Proposed default behaviour is to copy a saved camera into a keyframe. Editing or
 Keep the current stills workspace uncluttered. Opening Motion reveals a timeline below the viewport and a sidebar with independent collapsible sections. Closing Motion hides both without discarding edits.
 
 ```text
-PreViz Studio   Living Room ▾      Controls   Cameras   Motion   Project   Render
+PreViz Studio   Living Room ▾      Controls   Cameras   Motion   Project   Capture
 
 ┌──────────────────────────────────────────────────────────────────────┐
 │                          Camera view                                 │

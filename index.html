@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="icon" href="data:," />
-    <title>%STUDIO_NAME% — Virtual camera</title>
+    <title>PreViz Studio Lite — Virtual camera</title>
   </head>
   <body>
     <header>
@@ -13,7 +13,7 @@
           <path
             d="M0 29 11 3h7L7 29zm10 0L21 3h7L17 29zm10 0L31 3h5L25 29z"
           /></svg
-        >%STUDIO_NAME%</strong
+        >PreViz Studio Lite</strong
       >
       <div class="divider"></div>
       <button id="scene">
@@ -47,7 +47,7 @@
         <i data-lucide="sliders-horizontal"></i><span>Project</span>
       </button>
       <button id="render" aria-keyshortcuts="P">
-        <i data-lucide="camera"></i><span>%ACTION% 4K</span>
+        <i data-lucide="camera"></i><span>Capture 4K</span>
       </button>
     </header>
     <div class="workspace">
@@ -120,7 +120,7 @@
         </section>
         <section class="adjustSection" id="renderOptions">
           <details open>
-            <summary>%ACTION% settings<small></small></summary>
+            <summary>Capture settings<small></small></summary>
             <div class="section">
               <label class="row"
                 >Style<select id="style">
@@ -128,7 +128,6 @@
                   <option value="clay">Clay</option>
                   <option value="flat">Flat colour</option>
                   <option value="depth">Depth</option>
-                  <option value="cycles">Cycles</option>
                 </select></label
               >
               <label class="row"
@@ -139,34 +138,10 @@
                   <option value="3840">4K</option>
                 </select></label
               >
-              <label class="row" id="qualityRow" hidden
-                >Quality<select id="quality">
-                  <option value="2">Draft · 2 samples</option>
-                  <option value="16">Standard · 16</option>
-                  <option value="64">High · 64</option>
-                </select></label
-              >
-
-              <label
-                class="row"
-                id="denoiseRow"
-                hidden
-                title="Reduce grain with Blender’s built-in Open Image Denoise"
-                >Denoise<input type="checkbox" id="denoise"
-              /></label>
-              <label
-                class="row"
-                title="Include camera name, notes and render settings in a matching JSON file and in locally saved PNGs"
-                >Save metadata<input type="checkbox" id="saveMetadata" checked
+              <label class="row" title="Download camera settings and notes in a matching JSON file"
+                >Save metadata<input type="checkbox" id="saveMetadata"
               /></label>
               <small id="modeHelp"></small>
-              <small id="blendHelp"
-                >Open a .blend file for Cycles, scene lighting and batch
-                rendering.</small
-              >
-              <label class="row" id="guidesRow" hidden
-                >Batch all four previews<input type="checkbox" id="allGuides"
-              /></label>
               <div id="depthControls" hidden>
                 <label class="row" for="depthRange"
                   >Depth limit · scene units<span></span
@@ -183,8 +158,8 @@
           </details>
           <button
             class="resetSection"
-            aria-label="Reset %action% settings"
-            title="Reset %action% settings"
+            aria-label="Reset capture settings"
+            title="Reset capture settings"
           >
             <i data-lucide="rotate-ccw"></i>
           </button>
@@ -283,11 +258,6 @@
         <div id="list"></div>
         <div id="empty">
           Save a view to return to its angle, lens and aspect ratio.
-        </div>
-        <div id="batchPanel" hidden>
-          <button id="batchSettings">%ACTION% settings</button>
-          <button id="batch" disabled>Render all in 4K</button>
-          <div id="batchInfo" role="status"></div>
         </div>
       </aside>
     </div>
@@ -458,7 +428,7 @@
       <p>Pitch up / down <kbd>↑ / ↓</kbd></p>
       <p>Saved cameras / Save view <kbd>C / V</kbd></p>
       <p>Project settings <kbd>I</kbd></p>
-      <p>%ACTION% current view <kbd>P</kbd></p>
+      <p>Capture current view <kbd>P</kbd></p>
       <p>Move down / up <kbd>Q / E</kbd></p>
       <p>All camera movement ×3 <kbd>Shift</kbd></p>
       <p>Overlays / Reset / Fullscreen <kbd>G / R / F</kbd></p>
@@ -511,18 +481,6 @@
       </form>
     </dialog>
     <div id="progress" role="status" hidden></div>
-    <dialog id="result">
-      <div class="row">
-        <h2>Cycles render</h2>
-        <button id="done" aria-label="Close render">
-          <i data-lucide="x"></i>
-        </button>
-      </div>
-      <img id="still" alt="Finished Blender Cycles render" />
-      <div class="row">
-        <span id="details"></span><a download id="download">Download PNG</a>
-      </div>
-    </dialog>
     <dialog id="reconnect" aria-labelledby="reconnectTitle">
       <h2 id="reconnectTitle">Reconnect recent file</h2>
       <p></p>
@@ -530,22 +488,6 @@
         <button>Cancel</button>
         <button type="button" id="locateFile">Choose file…</button>
       </form>
-    </dialog>
-    <dialog id="connection" aria-labelledby="connectionTitle">
-      <h2 id="connectionTitle">Connect to Blender</h2>
-      <p></p>
-      <div>
-        On Mac, unzip the PreViz Studio package and run
-        <strong>Start PreViz Studio.command</strong>. Keep Terminal open and use
-        <a href="http://127.0.0.1:8000/" target="_blank" rel="noopener"
-          >the local app</a
-        >. For other systems, follow the README.
-      </div>
-      <div>
-        Without the service, export a GLB from Blender and choose
-        <bdi>Open GLB…</bdi> here.
-      </div>
-      <form method="dialog"><button>Close</button></form>
     </dialog>
     <script type="module" src="/main.js"></script>
   </body>

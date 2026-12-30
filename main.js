@@ -1,6 +1,6 @@
 import './style.css'
-import { lite, liteBlender, action } from './src/edition.js'
-import { createStudio, enableAllPreviews } from './src/state.js'
+import { canOpenBlend } from './src/bridge.js'
+import { createStudio } from './src/state.js'
 import {
   $,
   menu,
@@ -49,13 +49,7 @@ import {
   Moon,
   Sun,
 } from 'lucide'
-if (lite) {
-  if (!liteBlender) $('#file').accept = '.glb'
-  $('#style option[value=cycles]').remove()
-  $('#saveMetadata').checked = false
-  $('#saveMetadata').closest('label').title =
-    'Download camera settings and notes in a matching JSON file'
-}
+if (!canOpenBlend) $('#file').accept = '.glb'
 
 const canvas = $('canvas'),
   frame = $('#frame'),
@@ -121,33 +115,21 @@ function resolutionName() {
 function updateOptions() {
   const blender = !!state.subject.shot
   if (!blender) $('#lightingMode').value = 'studio'
-  if (!lite) $('#style option[value=cycles]').disabled = !blender
   $('#lightingMode option[value=original]').disabled = !blender
-  $('#blendHelp').hidden = lite || blender
-  if (!blender && $('#style').value === 'cycles') $('#style').value = 'viewport'
   syncSettings(state)
-  const { style, original, exposure, contrast, range, all } = state.config
-  const cycles = style === 'cycles'
-  $('#render span').textContent = action + ' ' + resolutionName()
+  const { style, original, exposure, contrast, range } = state.config
+  $('#render span').textContent = 'Capture ' + resolutionName()
   $('#render').title = styleName() + ' · ' + resolutionName() + ' (P)'
-  $('#batchSettings').textContent =
-    (all ? 'All four previews' : styleName()) +
-    ' · ' +
-    resolutionName() +
-    ' · Edit'
-  $('#qualityRow').hidden = $('#denoiseRow').hidden = !cycles
-  $('#guidesRow').hidden = !enableAllPreviews || !blender || cycles
-  $('#depthControls').hidden = style !== 'depth' && !all
-  $('#look').hidden = !all && ['depth', 'flat'].includes(style)
+  $('#depthControls').hidden = style !== 'depth'
+  $('#look').hidden = ['depth', 'flat'].includes(style)
   const sceneLights = blender && original
   $('#sunSettings').hidden = sceneLights
   $('#sceneHelp').hidden = !sceneLights
   $('#lightingMode').closest('label').hidden = !blender
   $('.time').hidden = sceneLights
   $('#sceneLightNote').hidden = !sceneLights
-  $('#modeHelp').textContent = cycles
-    ? 'Cycles renders in Blender. Preview adjustments only affect the live view.'
-    : style === 'depth'
+  $('#modeHelp').textContent =
+    style === 'depth'
       ? 'Near objects are white. The depth limit and beyond are black.'
       : style === 'flat'
         ? 'Unlit surface colours and image textures.'
@@ -157,7 +139,6 @@ function updateOptions() {
   $('label[for=exposure] span').textContent = exposure.toFixed(1) + ' EV'
   $('label[for=contrast] span').textContent = Math.round(contrast * 100) + '%'
   $('label[for=depthRange] span').textContent = range
-  updateBatch()
   state.dirty = true
 }
 $('#sceneLightNote').onclick = () => {
@@ -166,11 +147,6 @@ $('#sceneLightNote').onclick = () => {
 }
 for (const id of ['#renderOptions', '#look', '#lightingMode'])
   $(id).oninput = updateOptions
-$('#batchSettings').onclick = () => {
-  toggleSettings(true)
-  $('#renderOptions details').open = true
-  $('#style').focus()
-}
 function draw() {
   preview.draw(state.subject, camera, state.config)
 }
@@ -339,13 +315,12 @@ $('#expand').onclick = async () => {
 $('#help').onclick = () => $('#shortcuts').showModal()
 $('#close').onclick = () => $('#shortcuts').close()
 
-const { restored, openLibrary, markCurrent, currentCamera, updateBatch } =
+const { restored, openLibrary, markCurrent, currentCamera } =
   cameraPanel(state, {
     canvas,
     draw,
     setFraming,
     toggleSidebar,
-    resolutionName,
     prefs,
   })
 const move = navigation(state, {
@@ -368,7 +343,6 @@ function loop(now) {
   requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop)
-$('#done').onclick = () => $('#result').close()
 function setBusy(busy) {
   $('#render').disabled = $('#scene').disabled = busy
   $('#sceneLightNote').disabled = busy
@@ -378,7 +352,6 @@ function setBusy(busy) {
     el.disabled = busy
   $('#save').disabled =
     busy || !state.library.next || !$('#cameraWarning').hidden
-  updateBatch()
 }
 
 const resumeScene = sceneLoader(state, {

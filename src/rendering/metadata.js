@@ -42,8 +42,6 @@ export function shotParams(subject, view, ratio, config, light) {
     scale: subject.scale.x,
     ...light,
     resolution: config.resolution,
-    samples: config.samples,
-    denoise: config.denoise,
     originalLighting: config.original,
   }
   if (!config.saveMetadata) return params
@@ -55,11 +53,10 @@ export function shotParams(subject, view, ratio, config, light) {
     )
   const fov = (size) => degrees(2 * Math.atan(size / (2 * view.lens)))
   const [width, height] = dimensions(config.resolution, ratio)
-  const cycles = config.style === 'cycles'
   const lit = !['flat', 'depth'].includes(config.style)
   params.metadata = {
     schemaVersion: 1,
-    application: 'PreViz Studio',
+    application: 'PreViz Studio Lite',
     version: pkg.version,
     id: crypto.randomUUID?.() ?? T.MathUtils.generateUUID(),
     submittedAt: new Date().toISOString(),
@@ -108,7 +105,7 @@ export function shotParams(subject, view, ratio, config, light) {
             ambient: light.ambient,
           },
     colour:
-      lit && !cycles
+      lit
         ? {
             toneMapping: 'AgX',
             exposureEV: config.exposure,
@@ -119,12 +116,6 @@ export function shotParams(subject, view, ratio, config, light) {
     render: {
       style: config.style,
       longEdge: config.resolution,
-      ...(cycles
-        ? {
-            samples: config.samples,
-            quality: config.quality,
-          }
-        : {}),
       ...(config.style === 'depth' ? { depthLimit: config.range } : {}),
     },
   }
