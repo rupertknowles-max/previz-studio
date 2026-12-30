@@ -4,6 +4,7 @@
   "description": "Virtual camera and reference renders for Blender and GLB scenes",
   "scripts": {
     "dev": "vite",
+    "package:lite": "npm run build:lite && python3 scripts/package_release.py --lite",
     "build:lite": "vite build --mode lite",
     "test:lite": "npm run build:lite && node --test tests/lite.js",
     "build": "vite build",
@@ -11,7 +12,7 @@
     "test": "node tests/projection.js",
     "start": "npm run build && python server.py",
     "test:cameras": "npm run build && node --test tests/cameras.js",
-    "check": "bash -n \"Start PreViz Studio.command\" && npm run test:cameras && npm run test:lite && npm test && PREVIZ_TEST_CYCLES=1 python -m unittest discover -s tests && python scripts/package_release.py && python tests/package_smoke.py",
+    "check": "bash -n \"Start PreViz Studio.command\" && npm run test:cameras && npm run test:lite && bash -n \"Start PreViz Studio Lite.command\" && node --test tests/lite_blender.js && python scripts/package_release.py --lite && npm test && PREVIZ_TEST_CYCLES=1 python -m unittest discover -s tests && python scripts/package_release.py && python tests/package_smoke.py",
     "package": "npm run build && python scripts/package_release.py"
   },
   "repository": {

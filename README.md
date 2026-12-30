@@ -20,17 +20,15 @@ Imagine a sequence that opens on a house at sunset, then cuts closer to the livi
 
 ## PreViz Studio Lite
 
-Open the Lite HTML file in a WebGL 2 browser. The entire app runs offline without Blender, Python or a server. Start with Desert House or choose **Open GLB…** for a self-contained model. Use the full edition for `.blend` files, Cycles or batch rendering.
+Install Blender in Applications, unzip the Lite package and double-click **Start PreViz Studio Lite.command**. Choose **Desert House → Open .blend…** to open a trusted Blender scene directly. Lite uses Blender's bundled Python and glTF exporter locally. No manual conversion, package installation or internet connection is needed. Click **Capture** or press **P** for a Three.js PNG. See the [Lite quick start](LITE.md) for scene limitations, backups and controls.
 
-Frame the shot and click **Capture 4K** or press **P**. **Project → Capture settings** changes the resolution and style. The browser downloads a clean PNG without viewfinder overlays. Enable **Save metadata** for a separate JSON download. Cameras and preferences stay in your browser. Use **Project → Project files → Save project** to download a backup and keep your model separately.
-
-To build Lite from source, run `npm ci` and `npm run build:lite`. The single file `dist-lite/index.html` can be copied or renamed. On macOS, run the following once from the repository root for a Desktop shortcut that follows subsequent builds. Keep the repository in place.
+From source, run `npm ci` then `npm run package:lite` to build the Mac ZIP. The launcher also works directly from this repository after `npm run build:lite`. On macOS, create a Desktop shortcut from the repository root with the following command.
 
 ```sh
-ln -sh "$PWD/dist-lite/index.html" "$HOME/Desktop/PreViz Studio Lite.html"
+ln -sh "$PWD/Start PreViz Studio Lite.command" "$HOME/Desktop/PreViz Studio Lite.command"
 ```
 
-Run `npm run test:lite` with Playwright Chromium installed to check offline capture and GLB import. The sections below describe the full edition.
+Opening `dist-lite/index.html` directly still works offline for Desert House and GLB. The browser treats that file and the local launcher as separate storage locations. Use project export and restore to move shots between them. Run `npm run test:lite` for the standalone browser test and `node --test tests/lite_blender.js` with Blender available for the import test. The sections below describe the full edition.
 
 ## Mac quick start
 

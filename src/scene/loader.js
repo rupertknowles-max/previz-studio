@@ -1,10 +1,16 @@
-import { lite } from '../edition.js'
+import { lite, liteBlender } from '../edition.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createElement, X } from 'lucide'
 import { fingerprint } from '../rendering/metadata.js'
 import { setupSet } from '../rendering/preview.js'
-import { request, job, previewBuffer, showConnectionHelp } from '../bridge.js'
+import {
+  request,
+  job,
+  previewBuffer,
+  showConnectionHelp,
+  convertBlend,
+} from '../bridge.js'
 import { $, menu, notify, progress, inspector, panelKey } from '../ui/dom.js'
 import { popup } from '../ui/toolbar.js'
 import {
@@ -53,7 +59,7 @@ export function sceneLoader(
     const old = state.subject
     prefs.save()
     const sky = scene.getObjectByName('Desert sky')
-    sky.visible = obj === house || !!obj.sourceId
+    sky.visible = obj === house || !!obj.shot
     sky.material.uniforms.desert.value = obj === house
     scene.background = sky.visible ? null : new T.Color(0x282a30)
     scene.remove(state.subject)
@@ -79,10 +85,11 @@ export function sceneLoader(
     }
     return ready
   }
+  const canOpenBlend = !lite || liteBlender
   let recent = []
   async function refreshRecent() {
     const files = await recentFiles()
-    recent = lite ? files.filter((item) => /\.glb$/i.test(item.name)) : files
+    recent = canOpenBlend ? files : files.filter((item) => /\.glb$/i.test(item.name))
   }
   const lastSceneKey = 'stillframe.lastScene.v1'
   function rememberScene(id) {
@@ -205,9 +212,12 @@ export function sceneLoader(
   }
   popup(
     '#scene',
-    lite
-      ? ['Desert House', 'Open GLB…']
-      : ['Desert House', 'Courtyard · Blender', 'Open .blend…', 'Open GLB…'],
+    [
+      'Desert House',
+      ...(!lite ? ['Courtyard · Blender'] : []),
+      ...(canOpenBlend ? ['Open .blend…'] : []),
+      'Open GLB…',
+    ],
     () => $('#name').textContent,
     async (s) => {
       if (s === 'Desert House') {
@@ -228,7 +238,8 @@ export function sceneLoader(
     if (file) loadSet(file)
   }
   async function loadSet(file, handle, previous, restoring = false) {
-    if (lite && !/\.glb$/i.test(file?.name)) {
+    const blend = /\.blend$/i.test(file?.name)
+    if (lite && !(liteBlender && blend) && !/\.glb$/i.test(file?.name)) {
       notify('Choose a self-contained .glb file for PreViz Studio Lite.')
       return false
     }
@@ -236,7 +247,12 @@ export function sceneLoader(
     let source
     try {
       let buffer
-      if (!lite && (!file || /\.blend$/i.test(file.name))) {
+      if (liteBlender && blend) {
+        progress('Opening ' + file.name + ' in Blender…')
+        const result = await convertBlend(file)
+        source = result.source
+        buffer = result.buffer
+      } else if (!lite && (!file || blend)) {
         progress(file ? 'Opening ' + file.name : 'Opening Courtyard')
         source = await job(
           '/api/import' + (file ? '' : '?demo=true'),
@@ -279,7 +295,7 @@ export function sceneLoader(
           : JSON.stringify([file.name, file.size, file.lastModified]),
         !file,
       )
-      if (source)
+      if (source?.id)
         request('/api/scenes/' + source.id + '/loaded', '{}').catch(
           console.warn,
         )
@@ -302,7 +318,7 @@ export function sceneLoader(
     } catch (error) {
       console.error(error)
       if (!showConnectionHelp(error)) {
-        if (previous && !restoring) reconnect(previous, error)
+        if (!(liteBlender && blend) && previous && !restoring) reconnect(previous, error)
         else notify(error.message || 'Could not load the set.')
       }
       return false

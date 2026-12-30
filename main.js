@@ -1,5 +1,5 @@
 import './style.css'
-import { lite, action } from './src/edition.js'
+import { lite, liteBlender, action } from './src/edition.js'
 import { createStudio, enableAllPreviews } from './src/state.js'
 import {
   $,
@@ -50,9 +50,8 @@ import {
   Sun,
 } from 'lucide'
 if (lite) {
-  $('#file').accept = '.glb'
+  if (!liteBlender) $('#file').accept = '.glb'
   $('#style option[value=cycles]').remove()
-  $('#lightingMode option[value=original]').remove()
   $('#saveMetadata').checked = false
   $('#saveMetadata').closest('label').title =
     'Download camera settings and notes in a matching JSON file'
@@ -120,12 +119,10 @@ function resolutionName() {
   return $('#resolution').selectedOptions[0].text.split(' ')[0]
 }
 function updateOptions() {
-  const blender = !!state.subject.sourceId
+  const blender = !!state.subject.shot
   if (!blender) $('#lightingMode').value = 'studio'
-  if (!lite) {
-    $('#style option[value=cycles]').disabled = !blender
-    $('#lightingMode option[value=original]').disabled = !blender
-  }
+  if (!lite) $('#style option[value=cycles]').disabled = !blender
+  $('#lightingMode option[value=original]').disabled = !blender
   $('#blendHelp').hidden = lite || blender
   if (!blender && $('#style').value === 'cycles') $('#style').value = 'viewport'
   syncSettings(state)
@@ -142,7 +139,7 @@ function updateOptions() {
   $('#guidesRow').hidden = !enableAllPreviews || !blender || cycles
   $('#depthControls').hidden = style !== 'depth' && !all
   $('#look').hidden = !all && ['depth', 'flat'].includes(style)
-  const sceneLights = !!state.subject.sourceId && original
+  const sceneLights = blender && original
   $('#sunSettings').hidden = sceneLights
   $('#sceneHelp').hidden = !sceneLights
   $('#lightingMode').closest('label').hidden = !blender
