@@ -189,7 +189,7 @@ export function cameraPanel(
   function confirmDelete(view, name) {
     deletion.querySelector('.cameraError').textContent = ''
     $('#deleteMessage').textContent =
-      'Delete “' + name + '” and its notes? Saved renders will be kept.'
+      'Delete “' + name + '” and its notes? Exported images will be kept.'
     deletion.querySelector('form').onsubmit = (event) => {
       event.preventDefault()
       commitCamera(deletion, 'delete', view)

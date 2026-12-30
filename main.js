@@ -1,4 +1,5 @@
 import './style.css'
+import { lite, action } from './src/edition.js'
 import { createStudio, enableAllPreviews } from './src/state.js'
 import {
   $,
@@ -48,6 +49,15 @@ import {
   Moon,
   Sun,
 } from 'lucide'
+if (lite) {
+  $('#file').accept = '.glb'
+  $('#style option[value=cycles]').remove()
+  $('#lightingMode option[value=original]').remove()
+  $('#saveMetadata').checked = false
+  $('#saveMetadata').closest('label').title =
+    'Download camera settings and notes in a matching JSON file'
+}
+
 const canvas = $('canvas'),
   frame = $('#frame'),
   hour = $('#hour')
@@ -112,14 +122,16 @@ function resolutionName() {
 function updateOptions() {
   const blender = !!state.subject.sourceId
   if (!blender) $('#lightingMode').value = 'studio'
-  $('#style option[value=cycles]').disabled = !blender
-  $('#lightingMode option[value=original]').disabled = !blender
-  $('#blendHelp').hidden = blender
+  if (!lite) {
+    $('#style option[value=cycles]').disabled = !blender
+    $('#lightingMode option[value=original]').disabled = !blender
+  }
+  $('#blendHelp').hidden = lite || blender
   if (!blender && $('#style').value === 'cycles') $('#style').value = 'viewport'
   syncSettings(state)
   const { style, original, exposure, contrast, range, all } = state.config
   const cycles = style === 'cycles'
-  $('#render span').textContent = 'Render ' + resolutionName()
+  $('#render span').textContent = action + ' ' + resolutionName()
   $('#render').title = styleName() + ' · ' + resolutionName() + ' (P)'
   $('#batchSettings').textContent =
     (all ? 'All four previews' : styleName()) +

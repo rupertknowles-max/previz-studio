@@ -9,9 +9,6 @@ const viewerControls = [
   ...document.querySelectorAll('#viewerSettings select, #viewerSettings input'),
 ]
 const value = (el) => (el.type === 'checkbox' ? el.checked : el.value)
-const defaults = Object.fromEntries(
-  [...controls, ...viewerControls].map((el) => [el.id, value(el)]),
-)
 
 function read(key) {
   try {
@@ -37,6 +34,9 @@ export function syncSettings(state) {
 }
 
 export function preferences({ state, refresh, restorePose, warn }) {
+  const defaults = Object.fromEntries(
+    [...controls, ...viewerControls].map((el) => [el.id, value(el)]),
+  )
   const layoutKey = 'stillframe.adjust.layout.v1'
   const layout = read(layoutKey)
   let key,

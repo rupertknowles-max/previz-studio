@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="icon" href="data:," />
-    <title>PreViz Studio — Virtual camera</title>
+    <title>%STUDIO_NAME% — Virtual camera</title>
   </head>
   <body>
     <header>
@@ -13,7 +13,7 @@
           <path
             d="M0 29 11 3h7L7 29zm10 0L21 3h7L17 29zm10 0L31 3h5L25 29z"
           /></svg
-        >PreViz Studio</strong
+        >%STUDIO_NAME%</strong
       >
       <div class="divider"></div>
       <button id="scene">
@@ -47,7 +47,7 @@
         <i data-lucide="sliders-horizontal"></i><span>Project</span>
       </button>
       <button id="render" aria-keyshortcuts="P">
-        <i data-lucide="camera"></i><span>Render 4K</span>
+        <i data-lucide="camera"></i><span>%ACTION% 4K</span>
       </button>
     </header>
     <div class="workspace">
@@ -120,7 +120,7 @@
         </section>
         <section class="adjustSection" id="renderOptions">
           <details open>
-            <summary>Render settings<small></small></summary>
+            <summary>%ACTION% settings<small></small></summary>
             <div class="section">
               <label class="row"
                 >Style<select id="style">
@@ -183,8 +183,8 @@
           </details>
           <button
             class="resetSection"
-            aria-label="Reset render settings"
-            title="Reset render settings"
+            aria-label="Reset %action% settings"
+            title="Reset %action% settings"
           >
             <i data-lucide="rotate-ccw"></i>
           </button>
@@ -234,7 +234,7 @@
           <details>
             <summary>Colour &amp; contrast<small></small></summary>
             <div class="section">
-              <small>Applies to Viewport and Clay renders only.</small>
+              <small>Applies to Viewport and Clay output only.</small>
               <label class="row" for="exposure">Exposure<span></span></label>
               <input
                 type="range"
@@ -285,7 +285,7 @@
           Save a view to return to its angle, lens and aspect ratio.
         </div>
         <div id="batchPanel" hidden>
-          <button id="batchSettings">Render settings</button>
+          <button id="batchSettings">%ACTION% settings</button>
           <button id="batch" disabled>Render all in 4K</button>
           <div id="batchInfo" role="status"></div>
         </div>
@@ -458,7 +458,7 @@
       <p>Pitch up / down <kbd>↑ / ↓</kbd></p>
       <p>Saved cameras / Save view <kbd>C / V</kbd></p>
       <p>Project settings <kbd>I</kbd></p>
-      <p>Render current view <kbd>P</kbd></p>
+      <p>%ACTION% current view <kbd>P</kbd></p>
       <p>Move down / up <kbd>Q / E</kbd></p>
       <p>All camera movement ×3 <kbd>Shift</kbd></p>
       <p>Overlays / Reset / Fullscreen <kbd>G / R / F</kbd></p>

@@ -1,8 +1,8 @@
+import { localService } from '../edition.js'
 import { cameraLibrary } from '../camera/storage.js'
 import { request } from '../bridge.js'
 
 const $ = (selector) => document.querySelector(selector)
-const local = ['127.0.0.1', 'localhost'].includes(location.hostname)
 const vector = (v, n) =>
   Array.isArray(v) && v.length === n && v.every(Number.isFinite)
 
@@ -94,7 +94,7 @@ function confirmRestore(file, target) {
     '” onto “' +
     target.model.name +
     '”? This replaces the current cameras and settings. ' +
-    (local
+    (localService
       ? 'A backup will be saved first.'
       : 'A backup download will start first.')
   $('#confirmRestore').onclick = () => dialog.close('restore')
@@ -136,7 +136,7 @@ export function projectFiles({
     })
   }
   async function write(data, backup = false) {
-    if (local) {
+    if (localService) {
       const result = await request(
         '/api/projects' + (backup ? '?backup=true' : ''),
         JSON.stringify(data),
@@ -167,7 +167,7 @@ export function projectFiles({
         restored(data)
         prefs.applyProject(project.settings)
         status.textContent =
-          'Restored ' + file.name + '. Check framing before rendering.'
+          'Restored ' + file.name + '. Check framing before export.'
       } else status.textContent = await write(before)
     } catch (error) {
       status.textContent =

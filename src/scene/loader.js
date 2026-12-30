@@ -1,3 +1,4 @@
+import { lite } from '../edition.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createElement, X } from 'lucide'
@@ -41,7 +42,7 @@ export function sceneLoader(
   }
   sceneDefaults('house')
   function releaseScene(id) {
-    if (id)
+    if (!lite && id)
       request('/api/scenes/' + id + '/release', '{}', true).catch(console.warn)
   }
   window.addEventListener('pagehide', (event) => {
@@ -80,7 +81,8 @@ export function sceneLoader(
   }
   let recent = []
   async function refreshRecent() {
-    recent = await recentFiles()
+    const files = await recentFiles()
+    recent = lite ? files.filter((item) => /\.glb$/i.test(item.name)) : files
   }
   const lastSceneKey = 'stillframe.lastScene.v1'
   function rememberScene(id) {
@@ -100,7 +102,7 @@ export function sceneLoader(
       const last = localStorage.getItem(lastSceneKey)
       await refreshRecent().catch(() => {})
       if (last === 'house') return
-      if (last === 'courtyard') return await loadSet()
+      if (!lite && last === 'courtyard') return await loadSet()
       // Before session restore was added, only the recent list was recorded.
       const item = last ? recent.find((entry) => entry.id === last) : recent[0]
       if (!item) return
@@ -203,7 +205,9 @@ export function sceneLoader(
   }
   popup(
     '#scene',
-    ['Desert House', 'Courtyard · Blender', 'Open .blend…', 'Open GLB…'],
+    lite
+      ? ['Desert House', 'Open GLB…']
+      : ['Desert House', 'Courtyard · Blender', 'Open .blend…', 'Open GLB…'],
     () => $('#name').textContent,
     async (s) => {
       if (s === 'Desert House') {
@@ -224,11 +228,15 @@ export function sceneLoader(
     if (file) loadSet(file)
   }
   async function loadSet(file, handle, previous, restoring = false) {
+    if (lite && !/\.glb$/i.test(file?.name)) {
+      notify('Choose a self-contained .glb file for PreViz Studio Lite.')
+      return false
+    }
     setBusy(true)
     let source
     try {
       let buffer
-      if (!file || /\.blend$/i.test(file.name)) {
+      if (!lite && (!file || /\.blend$/i.test(file.name))) {
         progress(file ? 'Opening ' + file.name : 'Opening Courtyard')
         source = await job(
           '/api/import' + (file ? '' : '?demo=true'),

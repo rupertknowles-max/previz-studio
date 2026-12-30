@@ -1,3 +1,4 @@
+import { action, lite, localService } from '../edition.js'
 import * as T from 'three'
 import { request, job, showConnectionHelp } from '../bridge.js'
 import { $, download, notify, progress } from '../ui/dom.js'
@@ -125,7 +126,8 @@ export function renderControls(
     )
   }
 
-  $('#batch').onclick = async () => {
+  if (!lite) $('#batch').onclick = runBatch
+  async function runBatch() {
     const info = $('#batchInfo')
     setBusy(true)
     try {
@@ -175,7 +177,7 @@ export function renderControls(
 
   async function savePreview(blob, params, style) {
     const { modelName, metadata, number = 0, cameraName } = params
-    if (['127.0.0.1', 'localhost'].includes(location.hostname)) {
+    if (localService) {
       const health = await request('/api/health').catch(() => null)
       if (health?.exports) {
         const { id, output } = await request(
@@ -215,7 +217,11 @@ export function renderControls(
       )
       download(new Blob([json], { type: 'application/json' }), base + '.json')
     }
-    notify('Browser download · Local render folders unavailable')
+    notify(
+      lite
+        ? 'Capture download started.'
+        : 'Browser download · Local render folders unavailable',
+    )
   }
 
   async function png() {
@@ -228,20 +234,20 @@ export function renderControls(
   $('#render').onclick = async () => {
     const label = $('#render span')
     setBusy(true)
-    label.textContent = 'Rendering…'
+    label.textContent = lite ? 'Capturing…' : 'Rendering…'
     try {
       const config = state.config
       const view = state.view()
       const saved = currentCamera()
       const params = shot(saved ?? view, config)
-      if (config.style === 'cycles') return await renderCycles(params)
+      if (!lite && config.style === 'cycles') return await renderCycles(params)
       await savePreview(await capture(view, config), params, config.style)
     } catch (error) {
       if (!showConnectionHelp(error)) notify(error.message)
     } finally {
       progress()
       setBusy(false)
-      label.textContent = 'Render ' + resolutionName()
+      label.textContent = action + ' ' + resolutionName()
     }
   }
 }

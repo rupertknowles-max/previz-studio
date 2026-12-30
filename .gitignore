@@ -11,3 +11,4 @@ Renders/
 .env.*
 Projects/
 releases/
+dist-lite/
