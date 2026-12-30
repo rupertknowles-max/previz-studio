@@ -1,8 +1,8 @@
 # PreViz Studio Lite 2.0
 
-[Download for Mac · v2.0.0](https://github.com/rupertknowles-max/previz-studio/releases/download/v2.0.0/PreViz-Studio-Lite-2.0.0.zip) · [Install on macOS](#install-on-macos) · [Capture your first shot](#capture-your-first-shot)
+[Download Lite · v2.0.0](https://github.com/rupertknowles-max/previz-studio/releases/download/v2.0.0/PreViz-Studio-Lite-2.0.0.zip) · [Install on macOS](#install-on-macos) · [Windows and Linux](#windows-and-linux) · [Capture your first shot](#capture-your-first-shot)
 
-Plan a shot in a 3D set, compare lenses and capture a clean reference image for a storyboard or an AI video prompt. Lite opens Blender scenes directly using Blender installed on your Mac. Three.js draws the live view and captures PNGs up to 4K.
+Plan a shot in a 3D set, compare lenses and capture a clean reference image for a storyboard or an AI video prompt. Lite opens Blender scenes directly using your local Blender installation. Three.js draws the live view and captures PNGs up to 4K.
 
 ![Desert House in PreViz Studio Lite with a 35 mm lens, widescreen framing and the camera position strip open](docs/screenshots/framing.jpg)
 
@@ -16,6 +16,27 @@ Plan a shot in a 3D set, compare lenses and capture a clean reference image for 
 For a Desktop shortcut, select the launcher in Finder, choose **File → Make Alias** and drag the alias to the Desktop.
 
 For GLB files and the built-in Desert House, you can also open `dist-lite/index.html` directly without Blender. Use the launcher for `.blend` files. The app runs locally and needs no account or internet connection after installation.
+
+## Windows and Linux
+
+The double-click launcher is specific to macOS. On Windows or Linux, extract the same **PreViz-Studio-Lite-2.0.0.zip**. Open `dist-lite/index.html` in a WebGL 2 browser to use Desert House, import GLB files and capture images without installing anything else.
+
+For direct **.blend** import, install Blender and Python 3.10 or later. Open a terminal in the extracted folder containing `lite_server.py`. The helper uses the Python standard library.
+
+**Windows PowerShell** · This setup has not been tested on Windows. Replace the example path with your installed Blender executable.
+
+```powershell
+$env:BLENDER = 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
+py -3 -I lite_server.py
+```
+
+**Linux** · With `blender` on your PATH, run
+
+```sh
+python3 -I lite_server.py
+```
+
+If Blender is elsewhere, set `BLENDER` to the full path of its executable first. On either platform, open [127.0.0.1:8011](http://127.0.0.1:8011/) in your browser while the helper is running. Press **Ctrl+C** in the terminal to stop it.
 
 ## Capture your first shot
 
