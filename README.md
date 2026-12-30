@@ -85,3 +85,9 @@ npx playwright install chromium
 export BLENDER="/Applications/Blender.app/Contents/MacOS/Blender"
 npm run check
 ```
+
+## Licence
+
+PreViz Studio Lite is licensed under the [MIT License](LICENSE).
+
+[Three.js](licenses/three.txt), [Lucide](licenses/lucide.txt) and [Inter](licenses/inter.txt) retain their own licences. The standalone HTML includes all four licence notices.

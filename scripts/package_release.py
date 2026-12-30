@@ -10,7 +10,7 @@ VERSION = json.loads((ROOT / "package.json").read_text())["version"]
 NAME = f"PreViz-Studio-Lite-{VERSION}"
 LAUNCHER = "Start PreViz Studio Lite.command"
 FILES = [
-    LAUNCHER, "dist-lite/index.html",
+    LAUNCHER, "LICENSE", "dist-lite/index.html",
     "lite_server.py", "scripts/export_glb.py",
 ]
 

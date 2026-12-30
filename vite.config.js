@@ -8,11 +8,14 @@ export default defineConfig({
     {
       name: 'lite-notices',
       transformIndexHtml(html) {
-        // Keep third-party notices with the portable single-file app.
-        const notices = ['inter', 'lucide', 'three']
-          .map((name) =>
-            readFileSync(new URL(`./licenses/${name}.txt`, import.meta.url), 'utf8'),
-          )
+        // Keep project and dependency notices with the standalone HTML.
+        const notices = [
+          './LICENSE',
+          './licenses/inter.txt',
+          './licenses/lucide.txt',
+          './licenses/three.txt',
+        ]
+          .map((path) => readFileSync(new URL(path, import.meta.url), 'utf8'))
           .join('\n')
         return html.replace('</head>', () => `<!--\n${notices}\n-->\n</head>`)
       },
